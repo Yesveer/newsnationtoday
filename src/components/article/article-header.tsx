@@ -34,7 +34,11 @@ export function ArticleHeader({ article }: { article: ArticleWithRelations }) {
       </h1>
 
       {article.excerpt ? (
-        <p className="text-[17px] leading-relaxed text-text-muted">{article.excerpt}</p>
+        // Sits between the headline (26px/36px) and the story (17px): bigger and
+        // heavier than the body so it reads as the sub-headline, not a caption.
+        <p className="font-display text-[19px] leading-snug font-medium text-text/80 sm:text-[22px]">
+          {article.excerpt}
+        </p>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
