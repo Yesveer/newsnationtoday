@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { fetchSiteConfig } from "@/lib/api/public";
 import { defaultAppearance, type AppearanceSettings } from "@/config/appearance.config";
+import { resolveBrand, type Brand } from "@/config/brand";
 
 /** What the newsroom controls from the Appearance and Settings screens. The
  *  shape is the admin portal's own `AppearanceSettings`, plus the contact and
@@ -49,3 +50,10 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
     languages: { ...defaultAppearance.languages, ...config.languages },
   };
 });
+
+/** The brand block on its own, gaps filled — for server components and
+ *  metadata. Client components use `useBrand()` instead. */
+export async function getBrand(): Promise<Brand> {
+  const settings = await getSiteSettings();
+  return resolveBrand(settings.brand);
+}

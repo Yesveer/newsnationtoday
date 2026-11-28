@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { SafeImage as Image } from "@/components/ui/safe-image";
 import { toast } from "sonner";
 import {
@@ -29,6 +30,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { AppearancePreview } from "@/components/admin/appearance/appearance-preview";
 import { LanguageSettingsPanel } from "@/components/admin/appearance/language-settings";
 import { defaultAppearance, type NavItemSetting } from "@/config/appearance.config";
+import { DEFAULT_FAVICON_URL } from "@/config/brand";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/client";
@@ -60,11 +62,14 @@ function Row({
 
 export function AppearanceView() {
   const { t } = useAdminLang();
+  const router = useRouter();
   // This is the live site configuration from the database — saving it changes
   // what every reader sees.
   const [settings, setSettings] = useState<SiteSettings>(defaultAppearance);
   const logoInput = useRef<HTMLInputElement>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const faviconInput = useRef<HTMLInputElement>(null);
+  const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -116,11 +121,31 @@ export function AppearanceView() {
     }
   };
 
+  const uploadFavicon = async (file: File) => {
+    setUploadingFavicon(true);
+    try {
+      const asset = await api.uploadMedia(file, "portal");
+      update("brand", { faviconUrl: asset.url });
+      toast.success(t("फ़ेविकॉन अपलोड हो गया", "Favicon uploaded"), {
+        description: t("सेव करना न भूलें।", "Remember to save."),
+      });
+    } catch (apiError) {
+      toast.error(
+        apiError instanceof ApiError ? apiError.message : t("अपलोड नहीं हुआ", "The upload did not go through"),
+      );
+    } finally {
+      setUploadingFavicon(false);
+    }
+  };
+
   const save = async () => {
     setSaving(true);
     try {
       const result = await api.saveSiteConfig(settings);
       setSettings({ ...defaultAppearance, ...result.config });
+      // Name and logo are read by the root layout; refresh so the portal's own
+      // sidebar, tab title and favicon pick up the change without a reload.
+      router.refresh();
       toast.success(t("अपीयरेंस सेव हो गया", "Appearance saved"), {
         description: t("वेबसाइट पर लागू हो गया है।", "It is live on the website."),
       });
@@ -138,6 +163,9 @@ export function AppearanceView() {
     try {
       const result = await api.resetSiteConfig<SiteSettings>();
       setSettings({ ...defaultAppearance, ...result.config });
+      // Name and logo are read by the root layout; refresh so the portal's own
+      // sidebar, tab title and favicon pick up the change without a reload.
+      router.refresh();
       toast.success(t("डिफ़ॉल्ट पर लौटा दिया", "Reset to defaults"));
     } catch (apiError) {
       toast.error(apiError instanceof ApiError ? apiError.message : t("रीसेट नहीं हुआ", "Could not reset"));
@@ -269,6 +297,56 @@ export function AppearanceView() {
                     </Button>
                     <p className="text-[11px] text-text-muted">
                       {t("PNG या SVG · पारदर्शी बैकग्राउंड · कम से कम 900×300", "PNG or SVG · transparent background · at least 900×300")}
+                    </p>
+                  </div>
+                </div>
+                {/* The logo is a wide wordmark; squeezed into a 16px tab it is
+                    unreadable, so the tab icon is its own square upload. */}
+                <div className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row sm:items-center sm:gap-4">
+                  <span className="relative block size-16 shrink-0 rounded bg-surface-muted">
+                    <Image
+                      src={settings.brand.faviconUrl || DEFAULT_FAVICON_URL}
+                      alt="favicon"
+                      fill
+                      className="object-contain p-1.5"
+                      sizes="64px"
+                    />
+                  </span>
+                  <div className="flex min-w-0 flex-col gap-2">
+                    <input
+                      ref={faviconInput}
+                      type="file"
+                      accept="image/png,image/svg+xml,image/webp,image/x-icon"
+                      className="hidden"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        if (file) void uploadFavicon(file);
+                        event.target.value = "";
+                      }}
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={uploadingFavicon}
+                        onClick={() => faviconInput.current?.click()}
+                      >
+                        <IconPhotoUp className="size-4" />
+                        {uploadingFavicon
+                          ? t("अपलोड हो रहा है…", "Uploading…")
+                          : t("फ़ेविकॉन अपलोड करें", "Upload favicon")}
+                      </Button>
+                      {settings.brand.faviconUrl ? (
+                        <Button variant="ghost" size="sm" onClick={() => update("brand", { faviconUrl: "" })}>
+                          {t("डिफ़ॉल्ट पर लौटें", "Use default")}
+                        </Button>
+                      ) : null}
+                    </div>
+                    <p className="text-[11px] text-text-muted">
+                      {t(
+                        "ब्राउज़र टैब का आइकन · चौकोर PNG · कम से कम 512×512",
+                        "Browser tab icon · square PNG · at least 512×512",
+                      )}
                     </p>
                   </div>
                 </div>

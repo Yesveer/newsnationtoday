@@ -34,7 +34,7 @@ export const dictionary = {
     "sidebar.follow": "हमें फ़ॉलो करें",
     "label.trending": "ट्रेंडिंग",
     "label.breaking": "ब्रेकिंग",
-    "label.live": "लाइव",
+    "label.live": "LIVE",
     "hero.topStories": "बड़ी खबरें",
     "hero.slide": "स्लाइड",
     "feed.latest": "ताज़ा खबरें",

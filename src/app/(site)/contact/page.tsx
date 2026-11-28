@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import { Mail } from "lucide-react";
 import { siteConfig } from "@/config/site";
+import { getBrand } from "@/lib/data/get-site-config";
 import { ContactForm } from "@/components/contact/contact-form";
 import { Reveal } from "@/components/motion/reveal";
 
-export const metadata: Metadata = {
-  title: "संपर्क करें",
-  description: `${siteConfig.name} की टीम से संपर्क करें।`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand();
+  return {
+    title: "संपर्क करें",
+    description: `${brand.name} की टीम से संपर्क करें।`,
+  };
+}
 
 export default function ContactPage() {
   return (

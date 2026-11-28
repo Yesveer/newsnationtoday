@@ -4,12 +4,13 @@ import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SafeImage as Image } from "@/components/ui/safe-image";
 import { useAdminAuth } from "@/components/admin/admin-session";
-import { siteConfig } from "@/config/site";
+import { useBrand } from "@/components/brand/brand-provider";
 
 /** Keeps the portal shell off the screen until the API says who you are, and
  *  sends you to the login page when it says nobody. */
 export function AdminAuthGuard({ children }: { children: ReactNode }) {
   const { status } = useAdminAuth();
+  const brand = useBrand();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -24,7 +25,7 @@ export function AdminAuthGuard({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-bg">
         <span className="relative block h-10 w-28 animate-pulse">
-          <Image src="/logo-nnt.png" alt={siteConfig.name} fill className="object-contain" sizes="112px" priority />
+          <Image src={brand.logoUrl} alt={brand.name} fill className="object-contain" sizes="112px" priority />
         </span>
         <span className="text-[12.5px] text-text-muted">
           {status === "loading" ? "सेशन जांचा जा रहा है…" : "लॉगिन पेज पर ले जा रहे हैं…"}

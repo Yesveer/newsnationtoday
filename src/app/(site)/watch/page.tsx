@@ -1,11 +1,14 @@
 import type { Metadata } from "next";
 import { MonitorPlay } from "lucide-react";
-import { siteConfig } from "@/config/site";
+import { getBrand } from "@/lib/data/get-site-config";
 
-export const metadata: Metadata = {
-  title: "वॉच",
-  description: `${siteConfig.name} लाइव टीवी — जल्द आ रहा है।`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand();
+  return {
+    title: "वॉच",
+    description: `${brand.name} लाइव टीवी — जल्द आ रहा है।`,
+  };
+}
 
 export default function WatchPage() {
   return (

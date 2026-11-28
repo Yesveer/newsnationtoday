@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { getReelArticles } from "@/lib/data/get-articles";
 import { ReelsFeed } from "@/components/reels/reels-feed";
-import { siteConfig } from "@/config/site";
+import { getBrand } from "@/lib/data/get-site-config";
 
-export const metadata: Metadata = {
-  title: "वीडियो",
-  description: `${siteConfig.name} की खबरें रील में — स्क्रॉल कीजिए और देखिए।`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand();
+  return {
+    title: "वीडियो",
+    description: `${brand.name} की खबरें रील में — स्क्रॉल कीजिए और देखिए।`,
+  };
+}
 
 export default async function VideosPage() {
   const articles = await getReelArticles();

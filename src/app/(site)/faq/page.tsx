@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
-import { siteConfig } from "@/config/site";
+import { getBrand } from "@/lib/data/get-site-config";
 
-export const metadata: Metadata = {
-  title: "अक्सर पूछे जाने वाले सवाल",
-  description: `${siteConfig.name} से जुड़े सामान्य सवालों के जवाब।`,
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getBrand();
+  return {
+    title: "अक्सर पूछे जाने वाले सवाल",
+    description: `${brand.name} से जुड़े सामान्य सवालों के जवाब।`,
+  };
+}
 
-const faqs = [
+const faqsFor = (name: string) => [
   {
-    question: `${siteConfig.name} क्या है?`,
+    question: `${name} क्या है?`,
     answer:
       "यह एक डिजिटल न्यूज़ प्लेटफ़ॉर्म है जो राष्ट्रीय और क्षेत्रीय खबरें, राजनीति, खेल, मनोरंजन, व्यापार और तकनीक से जुड़ी जानकारी एक ही जगह उपलब्ध कराता है।",
   },
@@ -34,7 +37,8 @@ const faqs = [
   },
 ];
 
-export default function FaqPage() {
+export default async function FaqPage() {
+  const faqs = faqsFor((await getBrand()).name);
   return (
     <div className="flex flex-col gap-6">
       <h1 className="border-b border-border pb-3 text-2xl font-bold text-text">अक्सर पूछे जाने वाले सवाल</h1>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { siteConfig } from "@/config/site";
+import { useBrand } from "@/components/brand/brand-provider";
 import { cn } from "@/lib/cn";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { TranslationKey } from "@/lib/i18n/dictionary";
@@ -16,6 +16,7 @@ const footerLinks: { labelKey: TranslationKey; href: string }[] = [
 
 export function Footer({ className }: { className?: string }) {
   const { t } = useLanguage();
+  const brand = useBrand();
 
   return (
     <footer className={cn("border-t border-border bg-surface py-6", className)}>
@@ -28,7 +29,7 @@ export function Footer({ className }: { className?: string }) {
           ))}
         </nav>
         <p className="text-xs text-text-muted">
-          © {new Date().getFullYear()} {siteConfig.name}. {t("footer.rights")}
+          © {new Date().getFullYear()} {brand.name}. {t("footer.rights")}
         </p>
       </div>
     </footer>

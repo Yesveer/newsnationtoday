@@ -26,7 +26,7 @@ import { useAdminSession } from "@/components/admin/admin-session";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
 import { RoleBadge } from "@/components/admin/role-badge";
 import { AdminIcon } from "@/components/admin/admin-icon";
-import { siteConfig } from "@/config/site";
+import { useBrand } from "@/components/brand/brand-provider";
 import { cn } from "@/lib/cn";
 import { useSidebarBadges } from "@/components/admin/use-sidebar-badges";
 
@@ -36,6 +36,7 @@ export function AppSidebar() {
   const { role, user } = useAdminSession();
   const { t } = useAdminLang();
   const { setOpenMobile } = useSidebar();
+  const brand = useBrand();
 
   const isActive = (href: string) =>
     href === "/admin" ? pathname === "/admin" : pathname === href || pathname.startsWith(`${href}/`);
@@ -53,7 +54,7 @@ export function AppSidebar() {
           )}
         >
           <span className="relative block size-9 shrink-0 overflow-hidden rounded-lg bg-white shadow-sm ring-1 ring-black/5">
-            <Image src="/logo-nnt.png" alt={siteConfig.name} fill className="object-contain p-1" sizes="36px" />
+            <Image src={brand.logoUrl} alt={brand.name} fill className="object-contain p-1" sizes="36px" />
           </span>
           <span className="flex min-w-0 flex-col leading-tight group-data-[collapsible=icon]:hidden">
             {/* The brand name is a name, not a phrase — the translator leaves it alone. */}
@@ -61,7 +62,7 @@ export function AppSidebar() {
               className="notranslate truncate text-[13.5px] font-bold tracking-tight text-sidebar-foreground"
               translate="no"
             >
-              {siteConfig.name}
+              {brand.name}
             </span>
             <span className="truncate text-[10.5px] font-medium tracking-wide text-sidebar-foreground/50 uppercase">
               {t("एडमिन पोर्टल", "Admin portal")}

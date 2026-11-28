@@ -38,7 +38,7 @@ export function StoryCard({ article, className }: { article: ArticleWithRelation
           </span>
 
           {article.isBreaking && (
-            <span className="absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-live px-2.5 py-1 text-[11px] font-bold text-live-foreground shadow-lg">
+            <span translate="no" className="notranslate absolute top-3 right-3 flex items-center gap-1.5 rounded-full bg-live px-2.5 py-1 text-[11px] font-bold text-live-foreground shadow-lg">
               <span className="animate-live-pulse size-1.5 rounded-full bg-live-foreground" aria-hidden />
               LIVE
             </span>

@@ -49,7 +49,7 @@ export function StoryRow({ article, className }: { article: ArticleWithRelations
               {categoryName}
             </span>
             {article.isBreaking && (
-              <span className="rounded bg-live px-1.5 py-0.5 text-[10px] font-bold text-live-foreground">LIVE</span>
+              <span translate="no" className="notranslate rounded bg-live px-1.5 py-0.5 text-[10px] font-bold text-live-foreground">LIVE</span>
             )}
             <TimeAgo iso={article.publishedAt} className="text-text-muted" />
           </div>

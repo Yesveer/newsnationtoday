@@ -5,11 +5,26 @@ import { DEFAULT_LANGUAGE } from "@/config/languages.config";
  *  widget's hidden <select> breaks whenever Google changes its markup. */
 const COOKIE = "googtrans";
 
+/** Every scope a `googtrans` cookie can live at for this host.
+ *
+ *  Google's widget writes its own copy on the registrable domain
+ *  (`.nationnewstoday24.com`), not on `www.`. Writing only the host variants
+ *  left that copy untouched: the browser then sent two `googtrans` values,
+ *  Google read the stale one, and a reader who picked English got the English
+ *  chrome machine-translated back into Hindi ("LIVE" → "रहना"). So every
+ *  parent domain is written and cleared too. */
 function cookieDomains(): string[] {
   const { hostname } = window.location;
   // localhost / IPs only accept a host-only cookie.
   if (hostname === "localhost" || /^[\d.]+$/.test(hostname)) return [""];
-  return ["", `;domain=${hostname}`, `;domain=.${hostname}`];
+  const domains = [""];
+  const parts = hostname.split(".");
+  // www.example.com → www.example.com, example.com (never the bare TLD)
+  for (let i = 0; i < parts.length - 1; i++) {
+    const domain = parts.slice(i).join(".");
+    domains.push(`;domain=${domain}`, `;domain=.${domain}`);
+  }
+  return domains;
 }
 
 export function readTranslateCookie(): string | null {
@@ -115,7 +130,16 @@ try{
 try{
 var stored=localStorage.getItem("newshub-language")||${JSON.stringify(defaultLanguage)};
 var host=location.hostname;
-var domains=(host==="localhost"||/^[\\d.]+$/.test(host))?[""]:["",";domain="+host,";domain=."+host];
+/* Same scopes as cookieDomains(): the host plus every parent domain, because
+   Google's own copy sits on the registrable domain and would otherwise win. */
+var domains=[""];
+if(!(host==="localhost"||/^[\\d.]+$/.test(host))){
+  var parts=host.split(".");
+  for(var p=0;p<parts.length-1;p++){
+    var d=parts.slice(p).join(".");
+    domains.push(";domain="+d,";domain=."+d);
+  }
+}
 /* "auto", not a fixed source language. A reporter writes a story in
    whatever language the story came in; declaring the whole page Hindi
    told Google an English story was already Hindi, so it left it alone

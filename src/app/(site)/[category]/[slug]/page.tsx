@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getArticleByCategoryAndSlug, getRelatedArticles } from "@/lib/data/get-articles";
+import { getBrand } from "@/lib/data/get-site-config";
 import { ArticleHeader } from "@/components/article/article-header";
 import { ArticleBody } from "@/components/article/article-body";
 import { ArticleCredits } from "@/components/article/article-credits";
@@ -59,6 +60,7 @@ export default async function ArticlePage({
   if (!article) notFound();
 
   const related = await getRelatedArticles(article, 3);
+  const brand = await getBrand();
   const minutes = article.readingTimeMinutes ?? readingMinutes(article.bodyHtml);
 
   // Search engines and aggregators read the byline chain from here, not from
@@ -72,7 +74,7 @@ export default async function ArticlePage({
     datePublished: article.publishedAt,
     dateModified: article.updatedAt,
     author: [{ "@type": "Person", name: article.author.name }],
-    publisher: { "@type": "Organization", name: siteConfig.name },
+    publisher: { "@type": "Organization", name: brand.name },
     articleSection: article.category.name,
     keywords: article.tags?.join(", "),
   };

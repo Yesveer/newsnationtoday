@@ -1,10 +1,12 @@
 export const siteConfig = {
-  name: "News Nation Today",
+  /** Fallback only — the live name is Appearance → Brand (`brand.siteName`). */
+  name: "Nation News Today 24",
   tagline: "हर खबर, पूरी सच्चाई के साथ",
   taglineEn: "Every story, told straight",
   description:
     "ताज़ा राष्ट्रीय और क्षेत्रीय समाचार, राजनीति, खेल, मनोरंजन और व्यापार की खबरें एक ही जगह।",
-  url: "https://www.newshub.example",
+  // Canonical origin: sitemap, robots.txt, canonical links and og:url build on it.
+  url: "https://www.nationnewstoday24.com",
   email: "newsroom@newshub.example",
   social: {
     twitter: "https://twitter.com/newshub",

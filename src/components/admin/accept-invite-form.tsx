@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
 import { ApiError } from "@/lib/api/client";
 import * as api from "@/lib/api/admin";
-import { siteConfig } from "@/config/site";
+import { useBrand } from "@/components/brand/brand-provider";
 
 /** Where an invited user lands: they set their own password, and only then
  *  does the account become active. */
@@ -21,6 +21,7 @@ export function AcceptInviteForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { t } = useAdminLang();
+  const brand = useBrand();
 
   const token = searchParams.get("token") ?? "";
   const [password, setPassword] = useState("");
@@ -55,7 +56,7 @@ export function AcceptInviteForm() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center gap-2 text-center">
           <span className="relative block h-12 w-32">
-            <Image src="/logo-nnt.png" alt={siteConfig.name} fill className="object-contain" sizes="128px" priority />
+            <Image src={brand.logoUrl} alt={brand.name} fill className="object-contain" sizes="128px" priority />
           </span>
           <h1 className="font-display text-lg font-bold tracking-tight">
             {t("अपना पासवर्ड सेट कीजिए", "Set your password")}

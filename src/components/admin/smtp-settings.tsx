@@ -263,7 +263,7 @@ export function SmtpSettingsPanel() {
               id="smtp-from-name"
               value={settings.fromName}
               onChange={(event) => set({ fromName: event.target.value })}
-              placeholder="News Nation Today"
+              placeholder="Nation News Today 24"
             />
           </div>
           <div className="space-y-1.5">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { siteConfig } from "@/config/site";
+import { useBrand } from "@/components/brand/brand-provider";
 import { useLanguage } from "@/components/i18n/language-provider";
 import type { TranslationKey } from "@/lib/i18n/dictionary";
 
@@ -17,6 +17,7 @@ const links: { labelKey: TranslationKey; href: string }[] = [
 /** Footer links live in the right rail on wide screens, the way news portals do. */
 export function RailFooter() {
   const { t } = useLanguage();
+  const brand = useBrand();
 
   return (
     <div className="border-t border-border pt-4">
@@ -28,7 +29,7 @@ export function RailFooter() {
         ))}
       </nav>
       <p className="mt-3 text-xs leading-relaxed text-text-muted">
-        © {new Date().getFullYear()} {siteConfig.name}. {t("footer.rights")}
+        © {new Date().getFullYear()} {brand.name}. {t("footer.rights")}
       </p>
     </div>
   );

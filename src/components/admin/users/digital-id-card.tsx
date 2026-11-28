@@ -6,7 +6,7 @@ import { IconDownload, IconId } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
-import { siteConfig } from "@/config/site";
+import { useBrand } from "@/components/brand/brand-provider";
 import type { AdminUser } from "@/types/admin";
 
 /** The company ID card.
@@ -19,8 +19,6 @@ import type { AdminUser } from "@/types/admin";
 const WIDTH = 640;
 const HEIGHT = 1000;
 
-/** The masthead mark, same file the site header uses. */
-const LOGO_URL = "/logo-nnt.png";
 const LOGO_ASPECT = 900 / 301;
 
 const ROLE_LABEL: Record<string, { hi: string; en: string }> = {
@@ -165,7 +163,8 @@ export function DigitalIdCard({ user }: { user: AdminUser }) {
   const [logo, setLogo] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
 
-  const brand = siteConfig.name;
+  // Name and mark come from Appearance → Brand, same as the site header.
+  const { name: brand, logoUrl } = useBrand();
   const roleLabel = t(
     ROLE_LABEL[user.role]?.hi ?? user.role,
     ROLE_LABEL[user.role]?.en ?? user.role,
@@ -189,13 +188,13 @@ export function DigitalIdCard({ user }: { user: AdminUser }) {
   // that has drawn a linked image will not hand back a PNG.
   useEffect(() => {
     let active = true;
-    void inlineImage(LOGO_URL).then((data) => {
+    void inlineImage(logoUrl).then((data) => {
       if (active) setLogo(data);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [logoUrl]);
 
   const svg = buildSvg({ user, brand, photo, logo, roleLabel, issued });
 

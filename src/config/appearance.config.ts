@@ -1,5 +1,6 @@
 import { siteConfig } from "@/config/site";
 import { siteLanguages, SOURCE_LANGUAGE, DEFAULT_LANGUAGE } from "@/config/languages.config";
+import { DEFAULT_LOGO_URL } from "@/config/brand";
 
 /** Everything on the public site that an admin can change from the portal.
  *  The forms in `/admin/appearance` edit exactly this shape, so wiring the Go
@@ -44,6 +45,8 @@ export interface AppearanceSettings {
     siteName: string;
     tagline: string;
     logoUrl: string;
+    /** Square browser-tab icon. Empty → the built-in icon. */
+    faviconUrl?: string;
     logoSize: number;
     showNameUnderLogo: boolean;
     animateLogo: boolean;
@@ -99,7 +102,8 @@ export const defaultAppearance: AppearanceSettings = {
   brand: {
     siteName: siteConfig.name,
     tagline: siteConfig.tagline,
-    logoUrl: "/logo-nnt.png",
+    logoUrl: DEFAULT_LOGO_URL,
+    faviconUrl: "",
     logoSize: 26,
     showNameUnderLogo: true,
     animateLogo: true,

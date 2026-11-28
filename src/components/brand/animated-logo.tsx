@@ -4,24 +4,26 @@ import { useEffect, useSyncExternalStore } from "react";
 import { SafeImage as Image } from "@/components/ui/safe-image";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { siteConfig } from "@/config/site";
 import { useSiteSettings } from "@/components/site/site-settings-provider";
+import { useBrand } from "@/components/brand/brand-provider";
 import { cn } from "@/lib/cn";
 
 const SESSION_KEY = "newshub-logo-drawn";
 // Intrinsic size of public/logo-nnt.png (tight-cropped from the client's supplied artwork).
 const LOGO_ASPECT = 900 / 301;
 
-const maskStyle = {
-  maskImage: "url(/logo-nnt.png)",
-  WebkitMaskImage: "url(/logo-nnt.png)",
+/** The shine is clipped to the logo's own shape, so the mask has to be the
+ *  logo that is actually showing — not the original file. */
+const maskStyle = (logoUrl: string) => ({
+  maskImage: `url("${logoUrl}")`,
+  WebkitMaskImage: `url("${logoUrl}")`,
   maskSize: "contain",
   WebkitMaskSize: "contain",
   maskRepeat: "no-repeat",
   WebkitMaskRepeat: "no-repeat",
   maskPosition: "center",
   WebkitMaskPosition: "center",
-} as const;
+});
 
 function getShouldAnimate(): boolean {
   if (typeof window === "undefined") return false;
@@ -44,6 +46,7 @@ const getServerSnapshot = () => false;
  */
 export function AnimatedLogo({ size, className }: { size?: number; className?: string }) {
   const { brand } = useSiteSettings();
+  const { name, logoUrl } = useBrand();
   const animateSession = useSyncExternalStore(emptySubscribe, getShouldAnimate, getServerSnapshot);
   // The logo file, its size, the name under it and the shine are all set in
   // the Appearance screen.
@@ -60,7 +63,7 @@ export function AnimatedLogo({ size, className }: { size?: number; className?: s
     <Link
       href="/"
       className={cn("flex shrink-0 flex-col items-center gap-0.5 leading-none", className)}
-      aria-label={siteConfig.name}
+      aria-label={name}
     >
       <motion.span
         className="relative block"
@@ -69,9 +72,9 @@ export function AnimatedLogo({ size, className }: { size?: number; className?: s
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.6, ease: "easeOut" }}
       >
-        <Image src={brand.logoUrl} alt={brand.siteName || siteConfig.name} width={width} height={height} priority className="object-contain" />
+        <Image src={logoUrl} alt={name} width={width} height={height} priority className="object-contain" />
         {brand.animateLogo ? (
-          <span aria-hidden className="animate-logo-shine pointer-events-none absolute inset-0 opacity-50" style={maskStyle} />
+          <span aria-hidden className="animate-logo-shine pointer-events-none absolute inset-0 opacity-50" style={maskStyle(logoUrl)} />
         ) : null}
       </motion.span>
       {brand.showNameUnderLogo ? (
@@ -80,7 +83,7 @@ export function AnimatedLogo({ size, className }: { size?: number; className?: s
           className="notranslate font-display text-[12px] leading-none font-extrabold tracking-[0.06em] whitespace-nowrap text-text uppercase sm:text-[15px] sm:tracking-[0.1em]"
           translate="no"
         >
-          {brand.siteName || siteConfig.name}
+          {name}
         </span>
       ) : null}
     </Link>

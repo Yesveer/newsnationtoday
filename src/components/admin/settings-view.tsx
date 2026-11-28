@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   IconBrandFacebook,
@@ -35,6 +36,7 @@ import { siteConfig } from "@/config/site";
 
 export function SettingsView() {
   const { t } = useAdminLang();
+  const router = useRouter();
   // Mail settings carry a password, so they stay with the administrator.
   const { can } = useAdminSession();
   // Identity, contact, SEO and the switches all live in the same site
@@ -89,6 +91,9 @@ export function SettingsView() {
     try {
       const result = await api.saveSiteConfig(settings);
       setSettings({ ...defaultAppearance, ...result.config });
+      // Name and logo are read by the root layout; refresh so the portal's own
+      // sidebar, tab title and favicon pick up the change without a reload.
+      router.refresh();
       toast.success(t("सेटिंग्स सेव हो गईं", "Settings saved"), {
         description: t("वेबसाइट पर लागू हो गया है।", "It is live on the website."),
       });

@@ -7,6 +7,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { siteConfig } from "@/config/site";
 import { translateBootstrapScript } from "@/lib/i18n/google-translate";
 import { getSiteSettings } from "@/lib/data/get-site-config";
+import { BrandProvider } from "@/components/brand/brand-provider";
+import { DEFAULT_APPLE_ICON_URL, DEFAULT_FAVICON_URL, resolveBrand } from "@/config/brand";
 import "./globals.css";
 
 const hind = Hind({
@@ -20,19 +22,36 @@ const inter = Inter({
   variable: "--font-inter",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
-  title: { default: siteConfig.name, template: `%s | ${siteConfig.name}` },
-  description: siteConfig.description,
-  openGraph: {
-    title: siteConfig.name,
-    description: siteConfig.description,
-    url: siteConfig.url,
-    siteName: siteConfig.name,
-    locale: siteConfig.locale,
-    type: "website",
-  },
-};
+/** The tab title and share cards follow the name set in Appearance → Brand,
+ *  so renaming the site is an admin change, not a deploy. */
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+  const brand = resolveBrand(settings.brand);
+  const description = settings.seo?.metaDescription?.trim() || siteConfig.description;
+  // An uploaded favicon serves every size; the built-in one has its own
+  // 180px Apple variant.
+  const customIcon = brand.faviconUrl !== DEFAULT_FAVICON_URL;
+
+  return {
+    metadataBase: new URL(siteConfig.url),
+    title: { default: brand.name, template: `%s | ${brand.name}` },
+    description,
+    // Set here rather than as app/icon.png, because a file-based icon would
+    // override this and the tab could never follow an uploaded one.
+    icons: {
+      icon: brand.faviconUrl,
+      apple: customIcon ? brand.faviconUrl : DEFAULT_APPLE_ICON_URL,
+    },
+    openGraph: {
+      title: brand.name,
+      description,
+      url: siteConfig.url,
+      siteName: brand.name,
+      locale: siteConfig.locale,
+      type: "website",
+    },
+  };
+}
 
 // `viewportFit: cover` is what makes env(safe-area-inset-bottom) non-zero on
 // notched iPhones, so the tab bar clears the home indicator.
@@ -44,7 +63,9 @@ export const viewport: Viewport = {
  *  reader-facing chrome (masthead, hero, rails) is in `(site)/layout.tsx`
  *  and the newsroom chrome in `admin/layout.tsx`, so the two never mix. */
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { languages } = await getSiteSettings();
+  const settings = await getSiteSettings();
+  const { languages } = settings;
+  const brand = resolveBrand(settings.brand);
 
   return (
     <html lang="hi" suppressHydrationWarning className={`${hind.variable} ${inter.variable}`}>
@@ -64,8 +85,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             defaultLanguage={languages.default}
             sourceLanguage={languages.source}
           >
-            {children}
-            <Toaster position="top-right" richColors />
+            <BrandProvider brand={brand}>
+              {children}
+              <Toaster position="top-right" richColors />
+            </BrandProvider>
           </LanguageProvider>
         </ThemeProvider>
       </body>

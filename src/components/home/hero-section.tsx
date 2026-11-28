@@ -72,9 +72,14 @@ export function HeroSection({ articles }: { articles: ArticleWithRelations[] }) 
                 {categoryName}
               </span>
               {active.isBreaking && hero.showLiveBadge && (
-                <span className="flex items-center gap-1.5 rounded-full bg-live px-2.5 py-1 text-[11px] font-bold text-live-foreground">
+                <span
+                  // Always "LIVE" in English, in every language — and kept away
+                  // from the translator, which renders it as "रहना".
+                  translate="no"
+                  className="notranslate flex items-center gap-1.5 rounded-full bg-live px-2.5 py-1 text-[11px] font-bold text-live-foreground"
+                >
                   <span className="animate-live-pulse size-1.5 rounded-full bg-live-foreground" aria-hidden />
-                  {t("label.live")}
+                  LIVE
                 </span>
               )}
             </div>
