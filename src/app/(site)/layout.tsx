@@ -14,6 +14,11 @@ import { TranslateBootstrap } from "@/components/i18n/translate-bootstrap";
 import { SiteSettingsProvider } from "@/components/site/site-settings-provider";
 import { ThemeTokens } from "@/components/site/theme-tokens";
 import { cn } from "@/lib/cn";
+import Script from "next/script";
+import { JsonLd } from "@/components/seo/json-ld";
+import { organizationLd, websiteLd } from "@/lib/seo/structured-data";
+import { realEmail, realSocialLinks } from "@/lib/seo/urls";
+import { resolveBrand } from "@/config/brand";
 
 /** Reader-facing chrome. Everything under `(site)` gets it; `/admin` does not.
  *
@@ -27,6 +32,10 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   ]);
 
   const { hero, homepage, rail, mobileDock } = settings;
+  const brand = resolveBrand(settings.brand);
+  // Only a real GA4 id ("G-XXXX") is ever put into a script.
+  const analyticsId = settings.seo?.analyticsId?.trim();
+  const gaId = analyticsId && /^G-[A-Z0-9]{4,20}$/i.test(analyticsId) ? analyticsId : null;
   const showRail = rail.trendingWidget || rail.videoWidget || rail.footerInRail;
 
   return (
@@ -65,6 +74,22 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         {mobileDock.enabled ? <MobileTabBar /> : null}
         <TranslateBootstrap />
       </div>
+      {/* Who publishes this site and how to search it — on every public page,
+          which is where Google and AI search engines look for it. */}
+      <JsonLd
+        data={[
+          organizationLd(brand, realSocialLinks(settings.contact?.social), realEmail(settings.contact?.email)),
+          websiteLd(brand),
+        ]}
+      />
+      {gaId ? (
+        <>
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
+          <Script id="ga4" strategy="afterInteractive">
+            {`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaId}');`}
+          </Script>
+        </>
+      ) : null}
     </SiteSettingsProvider>
   );
 }

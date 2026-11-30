@@ -2,15 +2,17 @@ import type { Metadata } from "next";
 import { SafeImage as Image } from "@/components/ui/safe-image";
 import { authors } from "@/data/authors";
 import { getBrand } from "@/lib/data/get-site-config";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { Reveal } from "@/components/motion/reveal";
 import { Card } from "@/components/ui/card";
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await getBrand();
-  return {
+  return pageMetadata({
+    path: "/about",
     title: "हमारे बारे में",
     description: `${brand.name} की टीम और हमारे काम करने के तरीके के बारे में जानें।`,
-  };
+  });
 }
 
 export default async function AboutPage() {

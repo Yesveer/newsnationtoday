@@ -2,14 +2,16 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/login-form";
 import { getBrand } from "@/lib/data/get-site-config";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await getBrand();
-  return {
+  return pageMetadata({
+    path: "/login",
     title: "लॉगिन",
     description: `${brand.name} एडमिन लॉगिन।`,
-    robots: { index: false, follow: false },
-  };
+    noindex: true,
+  });
 }
 
 export default function LoginPage() {

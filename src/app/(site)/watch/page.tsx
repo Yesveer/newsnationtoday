@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 import { MonitorPlay } from "lucide-react";
 import { getBrand } from "@/lib/data/get-site-config";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await getBrand();
-  return {
+  return pageMetadata({
+    path: "/watch",
     title: "वॉच",
     description: `${brand.name} लाइव टीवी — जल्द आ रहा है।`,
-  };
+    noindex: true,
+  });
 }
 
 export default function WatchPage() {

@@ -8,6 +8,10 @@ import { CategoryHeading } from "@/components/topics/category-heading";
 import { categoryTopics } from "@/config/topics.config";
 import { getTopicsForCategory } from "@/lib/data/get-topics";
 import type { TranslationKey } from "@/lib/i18n/dictionary";
+import { getBrand } from "@/lib/data/get-site-config";
+import { pageMetadata } from "@/lib/seo/page-metadata";
+import { JsonLd } from "@/components/seo/json-ld";
+import { breadcrumbLd } from "@/lib/seo/structured-data";
 
 export async function generateMetadata({
   params,
@@ -18,10 +22,11 @@ export async function generateMetadata({
   const category = await getCategoryBySlug(categorySlug);
   if (!category) return {};
 
-  return {
-    title: category.name,
-    description: `${category.name} से जुड़ी ताज़ा खबरें।`,
-  };
+  return pageMetadata({
+    path: `/${category.slug}`,
+    title: `${category.name} समाचार`,
+    description: `${category.name} की ताज़ा खबरें, ब्रेकिंग न्यूज़ और अपडेट — ${(await getBrand()).name} पर।`,
+  });
 }
 
 export default async function CategoryPage({
@@ -42,6 +47,12 @@ export default async function CategoryPage({
   return (
     <div className="flex flex-col gap-5">
       <CategoryHeading name={category.name} nameEn={category.nameEn ?? category.name} />
+      <JsonLd
+        data={breadcrumbLd([
+          { name: "होम", path: "/" },
+          { name: category.name, path: `/${category.slug}` },
+        ])}
+      />
 
       {topics.length > 0 ? (
         <TopicExplorer articles={articles} topics={topics} searchKey={searchKey} />

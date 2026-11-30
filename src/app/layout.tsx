@@ -31,6 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
   // An uploaded favicon serves every size; the built-in one has its own
   // 180px Apple variant.
   const customIcon = brand.faviconUrl !== DEFAULT_FAVICON_URL;
+  const indexing = settings.seo?.indexing ?? true;
 
   return {
     metadataBase: new URL(siteConfig.url),
@@ -42,13 +43,39 @@ export async function generateMetadata(): Promise<Metadata> {
       icon: brand.faviconUrl,
       apple: customIcon ? brand.faviconUrl : DEFAULT_APPLE_ICON_URL,
     },
+    // No `url` here: a page that sets no openGraph of its own would inherit
+    // it and claim to be the homepage. Pages set theirs via pageMetadata().
     openGraph: {
       title: brand.name,
       description,
-      url: siteConfig.url,
       siteName: brand.name,
       locale: siteConfig.locale,
       type: "website",
+    },
+    // "Allow search engines" in Settings → SEO. When on, also let Google use
+    // big image previews — required for the large cards in Top Stories and
+    // Discover — and full-length snippets.
+    robots: indexing
+      ? {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            "max-image-preview": "large",
+            "max-snippet": -1,
+            "max-video-preview": -1,
+          },
+        }
+      : { index: false, follow: false },
+    verification: {
+      google: settings.seo?.googleVerification?.trim() || undefined,
+      other: settings.seo?.bingVerification?.trim()
+        ? { "msvalidate.01": settings.seo.bingVerification.trim() }
+        : undefined,
+    },
+    alternates: {
+      types: { "application/rss+xml": [{ url: "/rss.xml", title: brand.name }] },
     },
   };
 }

@@ -1,6 +1,7 @@
 import type { ArticleWithRelations } from "@/types/article";
 import type { Category } from "@/types/category";
 import type { Topic } from "@/config/topics.config";
+import { CACHE_SECONDS, CACHE_TAGS, type CacheTag } from "@/lib/api/cache-tags";
 
 /** Server-side reads of the public API.
  *
@@ -9,6 +10,7 @@ import type { Topic } from "@/config/topics.config";
  *  return empty results and the page renders its empty state instead of
  *  crashing the whole site. */
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8090/api/v1";
+
 
 interface ApiArticle {
   id: string;
@@ -64,11 +66,14 @@ export interface ApiCategory {
   updatedAt: string;
 }
 
-async function get<T>(path: string): Promise<T | null> {
+/** `tag` caches the read (see cache-tags.ts); `null` means always fresh —
+ *  used for reader searches, which are unique and not worth keeping. */
+async function get<T>(path: string, tag: CacheTag | null): Promise<T | null> {
   try {
-    // no-store, because an edit in the admin portal should show on the site
-    // immediately rather than after a cache window.
-    const response = await fetch(`${API_URL}${path}`, { cache: "no-store" });
+    const response = await fetch(
+      `${API_URL}${path}`,
+      tag ? { next: { revalidate: CACHE_SECONDS, tags: [tag] } } : { cache: "no-store" },
+    );
     if (!response.ok) return null;
     return (await response.json()) as T;
   } catch {
@@ -129,7 +134,8 @@ export function toArticle(article: ApiArticle, categories: Map<string, Category>
     // A video story has no still of its own; the reel's poster frame is the
     // thumbnail, so cards and share previews are never blank.
     coverImageUrl: article.coverImageUrl || article.reel?.posterUrl || "",
-    coverImageAlt: article.coverImageAlt ?? article.title,
+    // `||`: an empty alt box must still describe the photo to search and screen readers.
+    coverImageAlt: article.coverImageAlt || article.title,
     coverVideoUrl: article.coverVideoUrl,
     reel: article.reel,
     categoryId: category.id,
@@ -157,7 +163,7 @@ export function toArticle(article: ApiArticle, categories: Map<string, Category>
 }
 
 export async function fetchCategories(): Promise<Category[]> {
-  const data = await get<{ categories: ApiCategory[] }>("/public/categories");
+  const data = await get<{ categories: ApiCategory[] }>("/public/categories", CACHE_TAGS.categories);
   return (data?.categories ?? []).map(toCategory);
 }
 
@@ -175,12 +181,22 @@ export interface FeedQuery {
   /** Only stories whose vertical cut is finished — the reels feed. */
   hasReel?: boolean;
   search?: string;
+  /** Stories by one journalist (their account id). */
+  author?: string;
   exclude?: string[];
   limit?: number;
   page?: number;
 }
 
 export async function fetchArticles(query: FeedQuery = {}): Promise<ArticleWithRelations[]> {
+  return (await fetchArticlesPage(query)).articles;
+}
+
+/** Same feed, plus how many stories match in total — for sitemaps and
+ *  paginated pages. */
+export async function fetchArticlesPage(
+  query: FeedQuery = {},
+): Promise<{ articles: ArticleWithRelations[]; total: number }> {
   const params = new URLSearchParams();
   if (query.category) params.set("category", query.category);
   if (query.topic) params.set("topic", query.topic);
@@ -188,16 +204,24 @@ export async function fetchArticles(query: FeedQuery = {}): Promise<ArticleWithR
   if (query.featured !== undefined) params.set("featured", String(query.featured));
   if (query.breaking !== undefined) params.set("breaking", String(query.breaking));
   if (query.hasReel) params.set("hasReel", "true");
+  if (query.author) params.set("author", query.author);
   if (query.search) params.set("search", query.search);
   if (query.exclude?.length) params.set("exclude", query.exclude.join(","));
   params.set("limit", String(query.limit ?? 50));
   params.set("page", String(query.page ?? 1));
 
   const [data, categories] = await Promise.all([
-    get<{ articles: ApiArticle[] }>(`/public/articles?${params.toString()}`),
+    get<{ articles: ApiArticle[]; meta?: { total?: number } }>(
+      `/public/articles?${params.toString()}`,
+      // A reader's search is one of a kind; everything else is a shared feed.
+      query.search ? null : CACHE_TAGS.articles,
+    ),
     categoryMap(),
   ]);
-  return (data?.articles ?? []).map((article) => toArticle(article, categories));
+  return {
+    articles: (data?.articles ?? []).map((article) => toArticle(article, categories)),
+    total: data?.meta?.total ?? 0,
+  };
 }
 
 export async function fetchArticle(
@@ -207,6 +231,7 @@ export async function fetchArticle(
   const [data, categories] = await Promise.all([
     get<{ article: ApiArticle; related: ApiArticle[] }>(
       `/public/articles/${encodeURIComponent(categorySlug)}/${encodeURIComponent(slug)}`,
+      CACHE_TAGS.articles,
     ),
     categoryMap(),
   ]);
@@ -222,6 +247,7 @@ export async function fetchArticle(
 export async function fetchTopics(categorySlug: string): Promise<Topic[]> {
   const data = await get<{ topics: ApiTopic[] }>(
     `/public/topics?category=${encodeURIComponent(categorySlug)}`,
+    CACHE_TAGS.topics,
   );
   return (data?.topics ?? []).map((topic) => ({
     slug: topic.slug,
@@ -235,6 +261,36 @@ export async function fetchTopics(categorySlug: string): Promise<Topic[]> {
 
 /** The site configuration the newsroom edits in the admin portal. */
 export async function fetchSiteConfig<T>(): Promise<T | null> {
-  const data = await get<{ config: T }>("/public/config");
+  const data = await get<{ config: T }>("/public/config", CACHE_TAGS.config);
   return data?.config ?? null;
+}
+
+export interface PublicAuthor {
+  id: string;
+  name: string;
+  desk?: string;
+  area?: string;
+  avatarUrl?: string;
+  role: string;
+}
+
+/** A journalist's public profile — byline, desk, photo. Nothing private. */
+export async function fetchAuthor(id: string): Promise<PublicAuthor | null> {
+  const data = await get<{ author: PublicAuthor }>(
+    `/public/authors/${encodeURIComponent(id)}`,
+    CACHE_TAGS.articles,
+  );
+  return data?.author ?? null;
+}
+
+/** The key IndexNow checks at /indexnow-key.txt. */
+export async function fetchIndexNowKey(): Promise<string | null> {
+  const data = await get<{ key: string }>("/public/indexnow-key", CACHE_TAGS.config);
+  return data?.key ?? null;
+}
+
+/** Counts a read. Called from the reader's browser (see ViewTracker): story
+ *  pages are cached, so the server no longer sees every visit. */
+export function recordViewUrl(articleId: string): string {
+  return `${API_URL}/public/articles/${encodeURIComponent(articleId)}/view`;
 }

@@ -295,6 +295,34 @@ export function SettingsView() {
                   className="font-mono text-[13px]"
                 />
               </div>
+              {/* Search Console and Bing Webmaster Tools both offer an "HTML
+                  tag" check: paste only the content="…" value here. */}
+              <div className="space-y-1.5">
+                <Label htmlFor="seo-google">{t("Google Search Console कोड", "Google Search Console code")}</Label>
+                <Input
+                  id="seo-google"
+                  placeholder="abc123XYZ…"
+                  value={seo.googleVerification ?? ""}
+                  onChange={(event) => patch({ seo: { ...seo, googleVerification: event.target.value } })}
+                  className="font-mono text-[13px]"
+                />
+                <p className="text-[11.5px] text-text-muted">
+                  {t(
+                    "Search Console → HTML टैग से सिर्फ़ content=\"…\" वाला हिस्सा डालें।",
+                    "From Search Console → HTML tag, paste only the content=\"…\" value.",
+                  )}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="seo-bing">{t("Bing वेबमास्टर कोड", "Bing Webmaster code")}</Label>
+                <Input
+                  id="seo-bing"
+                  placeholder="1A2B3C…"
+                  value={seo.bingVerification ?? ""}
+                  onChange={(event) => patch({ seo: { ...seo, bingVerification: event.target.value } })}
+                  className="font-mono text-[13px]"
+                />
+              </div>
               <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
                 <div>
                   <p className="text-[13.5px] font-medium text-text">

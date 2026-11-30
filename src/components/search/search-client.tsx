@@ -5,8 +5,15 @@ import { Search } from "lucide-react";
 import { StoryRow } from "@/components/article/story-row";
 import type { ArticleWithRelations } from "@/types/article";
 
-export function SearchClient({ articles }: { articles: ArticleWithRelations[] }) {
-  const [query, setQuery] = useState("");
+export function SearchClient({
+  articles,
+  initialQuery = "",
+}: {
+  articles: ArticleWithRelations[];
+  /** From /search?q= — Google's sitelinks search box and shared links land here. */
+  initialQuery?: string;
+}) {
+  const [query, setQuery] = useState(initialQuery);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();

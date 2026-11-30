@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { getReelArticles } from "@/lib/data/get-articles";
 import { ReelsFeed } from "@/components/reels/reels-feed";
 import { getBrand } from "@/lib/data/get-site-config";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await getBrand();
-  return {
+  return pageMetadata({
+    path: "/videos",
     title: "वीडियो",
     description: `${brand.name} की खबरें रील में — स्क्रॉल कीजिए और देखिए।`,
-  };
+  });
 }
 
 export default async function VideosPage() {

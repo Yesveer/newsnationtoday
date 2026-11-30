@@ -18,6 +18,10 @@ export interface SiteSettings extends AppearanceSettings {
     keywords?: string;
     analyticsId?: string;
     indexing?: boolean;
+    /** The content="" value of Google Search Console's HTML-tag check. */
+    googleVerification?: string;
+    /** Same, for Bing Webmaster Tools (msvalidate.01). */
+    bingVerification?: string;
   };
   advanced?: {
     comments?: boolean;

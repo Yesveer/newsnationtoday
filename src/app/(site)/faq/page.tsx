@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { getBrand } from "@/lib/data/get-site-config";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
   const brand = await getBrand();
-  return {
+  return pageMetadata({
+    path: "/faq",
     title: "अक्सर पूछे जाने वाले सवाल",
     description: `${brand.name} से जुड़े सामान्य सवालों के जवाब।`,
-  };
+  });
 }
 
 const faqsFor = (name: string) => [
