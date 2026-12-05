@@ -2,6 +2,9 @@ import type { NextConfig } from "next";
 import { OPTIMIZED_IMAGE_HOSTS } from "./src/lib/image-hosts";
 
 const nextConfig: NextConfig = {
+  // A self-contained server in .next/standalone with only the node_modules it
+  // actually uses — what the Docker image runs. Vercel ignores it.
+  output: "standalone",
   images: {
     // Hosts listed here go through the optimiser. Everything else still
     // renders — <SafeImage> serves it unoptimised rather than throwing.

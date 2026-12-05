@@ -1,0 +1,24 @@
+# Secrets must never reach the image: .env.local holds this machine's API URL
+# and anything copied into a layer stays readable by everyone who pulls it.
+.env
+.env.*
+!.env.example
+
+# Rebuilt inside the image, for the image's own CPU (sharp has native code).
+node_modules
+.next
+out
+*.tsbuildinfo
+next-env.d.ts
+
+# Not the server's business.
+.git
+.gitignore
+.vercel
+.DS_Store
+*.log
+Dockerfile
+.dockerignore
+README.md
+AGENTS.md
+NNT-new-logo.png

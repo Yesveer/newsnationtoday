@@ -2,6 +2,8 @@ import type { ArticleWithRelations } from "@/types/article";
 import type { Category } from "@/types/category";
 import type { Topic } from "@/config/topics.config";
 import { CACHE_SECONDS, CACHE_TAGS, type CacheTag } from "@/lib/api/cache-tags";
+// Read when the server starts, not baked at build — see base-url.ts.
+import { apiUrl } from "@/lib/api/base-url";
 
 /** Server-side reads of the public API.
  *
@@ -9,7 +11,6 @@ import { CACHE_SECONDS, CACHE_TAGS, type CacheTag } from "@/lib/api/cache-tags";
  *  the same ones a browser could call. If the API is unreachable the helpers
  *  return empty results and the page renders its empty state instead of
  *  crashing the whole site. */
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8090/api/v1";
 
 
 interface ApiArticle {
@@ -71,7 +72,7 @@ export interface ApiCategory {
 async function get<T>(path: string, tag: CacheTag | null): Promise<T | null> {
   try {
     const response = await fetch(
-      `${API_URL}${path}`,
+      `${await apiUrl()}${path}`,
       tag ? { next: { revalidate: CACHE_SECONDS, tags: [tag] } } : { cache: "no-store" },
     );
     if (!response.ok) return null;
@@ -291,6 +292,6 @@ export async function fetchIndexNowKey(): Promise<string | null> {
 
 /** Counts a read. Called from the reader's browser (see ViewTracker): story
  *  pages are cached, so the server no longer sees every visit. */
-export function recordViewUrl(articleId: string): string {
-  return `${API_URL}/public/articles/${encodeURIComponent(articleId)}/view`;
+export async function recordViewUrl(articleId: string): Promise<string> {
+  return `${await apiUrl()}/public/articles/${encodeURIComponent(articleId)}/view`;
 }

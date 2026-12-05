@@ -19,7 +19,9 @@ export function ViewTracker({ articleId }: { articleId: string }) {
       // storage blocked (private mode) — still count it
     }
     // keepalive: the request survives the reader tapping a link straight away.
-    void fetch(recordViewUrl(articleId), { method: "POST", keepalive: true }).catch(() => {});
+    void recordViewUrl(articleId)
+      .then((url) => fetch(url, { method: "POST", keepalive: true }))
+      .catch(() => {});
   }, [articleId]);
 
   return null;

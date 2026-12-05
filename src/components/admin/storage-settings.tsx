@@ -192,6 +192,8 @@ export function StorageSettingsPanel() {
     destinationId?: string,
     headerExtra?: React.ReactNode,
   ) => {
+    const isR2 = profile.provider === "r2";
+    const speaksS3 = isR2 || profile.provider === "s3";
     return (
       // `slot` is the list key. Two destinations added before a save both
       // have a blank id, so the index disambiguates them; everything saved
@@ -224,8 +226,9 @@ export function StorageSettingsPanel() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="r2">Cloudflare R2</SelectItem>
                 <SelectItem value="s3">
-                  {t("Cloudflare R2 / S3", "Cloudflare R2 / S3-compatible")}
+                  {t("S3 (Ceph / MinIO / AWS…)", "S3-compatible (Ceph / MinIO / AWS…)")}
                 </SelectItem>
                 <SelectItem value="cloudinary">Cloudinary</SelectItem>
                 <SelectItem value="none">{t("कोई नहीं", "None")}</SelectItem>
@@ -260,9 +263,10 @@ export function StorageSettingsPanel() {
             </div>
           ) : null}
 
-          {/* R2 and friends need where the bucket lives, and separately where
-              readers load from — on R2 those are two different hosts. */}
-          {profile.provider === "s3" ? (
+          {/* Both need where the bucket lives. Where readers load from is a
+              separate host on R2 (required), and optional on other S3 stores:
+              left empty, the site serves files from the private bucket. */}
+          {speaksS3 ? (
             <>
               <div className="space-y-1.5">
                 <Label htmlFor={`${slot}-bucket`}>{t("बकेट", "Bucket")}</Label>
@@ -283,7 +287,9 @@ export function StorageSettingsPanel() {
                   id={`${slot}-endpoint`}
                   value={profile.endpoint ?? ""}
                   onChange={(event) => set({ endpoint: event.target.value })}
-                  placeholder="https://<account-id>.r2.cloudflarestorage.com"
+                  placeholder={
+                    isR2 ? "https://<account-id>.r2.cloudflarestorage.com" : "https://s3.example.com:6780"
+                  }
                   className="font-mono text-[12.5px]"
                 />
                 {errors[`${errorPrefix}.endpoint`] ? (
@@ -293,19 +299,27 @@ export function StorageSettingsPanel() {
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor={`${slot}-public`}>
                   {t("पब्लिक URL", "Public URL")}
+                  {isR2 ? null : (
+                    <span className="ml-1 font-normal text-text-muted">{t("(वैकल्पिक)", "(optional)")}</span>
+                  )}
                 </Label>
                 <Input
                   id={`${slot}-public`}
                   value={profile.publicBaseUrl ?? ""}
                   onChange={(event) => set({ publicBaseUrl: event.target.value })}
-                  placeholder="https://media.newsnationtoday.in"
+                  placeholder={isR2 ? "https://media.example.com" : t("खाली छोड़ें — वेबसाइट से फ़ाइलें मिलेंगी", "Leave empty to serve files through the site")}
                   className="font-mono text-[12.5px]"
                 />
                 <p className="text-[11px] text-text-muted">
-                  {t(
-                    "पाठक यहीं से फ़ाइल लोड करेंगे। R2 में बकेट का एंडपॉइंट पब्लिक नहीं होता — Cloudflare में बकेट पर एक कस्टम डोमेन जोड़िए (या r2.dev चालू कीजिए) और वही पता यहाँ डालिए।",
-                    "This is where readers load files from. An R2 bucket endpoint is not public — attach a custom domain to the bucket in Cloudflare (or turn on r2.dev) and put that address here.",
-                  )}
+                  {isR2
+                    ? t(
+                        "पाठक यहीं से फ़ाइल लोड करेंगे। R2 में बकेट का एंडपॉइंट पब्लिक नहीं होता — Cloudflare में बकेट पर एक कस्टम डोमेन जोड़िए (या r2.dev चालू कीजिए) और वही पता यहाँ डालिए।",
+                        "This is where readers load files from. An R2 bucket endpoint is not public — attach a custom domain to the bucket in Cloudflare (or turn on r2.dev) and put that address here.",
+                      )
+                    : t(
+                        "खाली छोड़ें तो बकेट प्राइवेट रहेगा और फ़ाइलें आपकी वेबसाइट के /media/… पते से मिलेंगी (ट्रैफ़िक आपके सर्वर से जाएगा)। बकेट पब्लिक है तो उसका पता यहाँ डालिए — फ़ाइलें सीधे वहीं से लोड होंगी।",
+                        "Leave empty to keep the bucket private: files are served from your site at /media/… (the traffic goes through your server). If the bucket is public, put its address here and readers load straight from it.",
+                      )}
                 </p>
                 {errors[`${errorPrefix}.publicBaseUrl`] ? (
                   <p className="text-[11.5px] text-destructive">{errors[`${errorPrefix}.publicBaseUrl`]}</p>
@@ -317,18 +331,20 @@ export function StorageSettingsPanel() {
                   id={`${slot}-region`}
                   value={profile.region ?? ""}
                   onChange={(event) => set({ region: event.target.value })}
-                  placeholder="auto"
+                  placeholder={isR2 ? "auto" : "us-east-1"}
                   className="font-mono text-[13px]"
                 />
                 <p className="text-[11px] text-text-muted">
-                  {t("R2 के लिए auto छोड़ दीजिए।", "Leave as auto for R2.")}
+                  {isR2
+                    ? t("R2 के लिए auto छोड़ दीजिए।", "Leave as auto for R2.")
+                    : t("ज़्यादातर Ceph/MinIO के लिए us-east-1 चलता है।", "us-east-1 works for most Ceph/MinIO setups.")}
                 </p>
               </div>
             </>
           ) : null}
           <div className="space-y-1.5">
             <Label htmlFor={`${slot}-key`}>
-              {profile.provider === "s3" ? t("एक्सेस की ID", "Access key ID") : "API key"}
+              {speaksS3 ? t("एक्सेस की ID", "Access key ID") : "API key"}
             </Label>
             <Input
               id={`${slot}-key`}
@@ -342,7 +358,7 @@ export function StorageSettingsPanel() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor={`${slot}-secret`}>
-              {profile.provider === "s3" ? t("सीक्रेट एक्सेस की", "Secret access key") : "API secret"}
+              {speaksS3 ? t("सीक्रेट एक्सेस की", "Secret access key") : "API secret"}
             </Label>
             <Input
               id={`${slot}-secret`}
@@ -352,7 +368,7 @@ export function StorageSettingsPanel() {
               placeholder={
                 profile.hasSecret
                   ? t("सेव है — बदलना हो तभी भरें", "Saved — fill only to change it")
-                  : profile.provider === "s3"
+                  : speaksS3
                     ? t("बकेट का सीक्रेट", "Your bucket's secret access key")
                     : t("Cloudinary का API secret", "Your Cloudinary API secret")
               }

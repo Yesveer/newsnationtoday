@@ -3,7 +3,8 @@
  *  The access token lives in memory only — never localStorage — so a script on
  *  the page cannot walk off with it. The refresh token is an httpOnly cookie
  *  the browser handles for us, which is why every call sends credentials. */
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8090/api/v1";
+// The API address is decided at run time, not build time — see base-url.ts.
+import { apiUrl } from "@/lib/api/base-url";
 
 let accessToken: string | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
@@ -56,7 +57,7 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth && accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(`${await apiUrl()}${path}`, {
     method,
     headers,
     credentials: "include",
@@ -93,7 +94,7 @@ export async function apiUpload<T>(path: string, form: FormData, retrying = fals
   const headers: Record<string, string> = {};
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch(`${await apiUrl()}${path}`, {
     method: "POST",
     headers,
     credentials: "include",
@@ -125,7 +126,7 @@ export function refreshSession(): Promise<boolean> {
 
   refreshInFlight = (async () => {
     try {
-      const response = await fetch(`${API_URL}/auth/refresh`, {
+      const response = await fetch(`${await apiUrl()}/auth/refresh`, {
         method: "POST",
         credentials: "include",
       });

@@ -764,7 +764,7 @@ export interface MediaAsset {
   url: string;
   publicId?: string;
   destinationId?: string;
-  provider: "none" | "cloudinary" | "s3";
+  provider: "none" | "cloudinary" | "s3" | "r2";
   mimeType: string;
   bytes: number;
   width?: number;
@@ -823,8 +823,10 @@ export async function deleteMedia(id: string) {
 }
 
 export interface StorageProfile {
-  /** "s3" covers every S3-compatible store: R2, B2, Wasabi, Spaces, AWS. */
-  provider: "none" | "cloudinary" | "s3";
+  /** "r2" is Cloudflare R2 (public URL required). "s3" is any other
+   *  S3-compatible store — Ceph/OpenStack, MinIO, B2, Wasabi, AWS — where the
+   *  public URL is optional: left empty, files are served through the site. */
+  provider: "none" | "cloudinary" | "s3" | "r2";
   folder: string;
   cloudName: string;
   bucket?: string;
