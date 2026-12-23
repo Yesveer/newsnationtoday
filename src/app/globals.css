@@ -181,6 +181,17 @@ body {
   box-shadow: none !important;
 }
 
+/* The "server is storing it" part of an upload: a bar sliding across,
+   since there is no percentage to show for that step. */
+@keyframes upload-indeterminate {
+  from {
+    left: -35%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
 @keyframes marquee {
   from {
     transform: translateX(0);

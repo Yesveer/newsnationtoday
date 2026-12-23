@@ -16,8 +16,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
+import { UploadProgressBar, useUploader } from "@/components/admin/upload/upload-progress";
 import { ApiError } from "@/lib/api/client";
-import * as api from "@/lib/api/admin";
 
 /** Icons go to the portal storage profile. Until that is configured the API
  *  keeps small ones inline, so uploading works from day one either way. */
@@ -71,7 +71,8 @@ export function CategoryIconPicker({
   const { t } = useAdminLang();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(iconUrl ?? "");
-  const [uploading, setUploading] = useState(false);
+  const uploader = useUploader();
+  const uploading = uploader.uploading;
   const fileInput = useRef<HTMLInputElement>(null);
 
   const readFile = async (file: File) => {
@@ -86,17 +87,14 @@ export function CategoryIconPicker({
       return;
     }
 
-    setUploading(true);
     try {
-      const asset = await api.uploadMedia(file, "portal");
+      const asset = await uploader.upload(file, "portal");
       setDraft(asset.url);
       toast.success(t("अपलोड हो गया", "Uploaded"));
     } catch (error) {
       toast.error(
         error instanceof ApiError ? error.message : t("अपलोड नहीं हुआ", "The upload did not go through"),
       );
-    } finally {
-      setUploading(false);
     }
   };
 
@@ -156,6 +154,7 @@ export function CategoryIconPicker({
               </p>
             </div>
           </div>
+          <UploadProgressBar progress={uploader.progress} />
 
           <div className="space-y-1.5">
             <Label htmlFor="icon-url">{t("या इमेज का लिंक", "Or an image link")}</Label>

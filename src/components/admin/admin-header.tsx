@@ -41,6 +41,7 @@ import { AdminCommandMenu } from "@/components/admin/admin-command-menu";
 
 const segmentLabels: Record<string, [hi: string, en: string]> = {
   admin: ["एडमिन", "Admin"],
+  analytics: ["एनालिटिक्स", "Analytics"],
   news: ["खबरें", "News"],
   new: ["नई खबर", "New story"],
   review: ["रिव्यू क्यू", "Review queue"],

@@ -3,6 +3,8 @@ import { HeroSection } from "@/components/home/hero-section";
 import { TrendingChips } from "@/components/home/trending-chips";
 import { getHeroArticles } from "@/lib/data/get-articles";
 import { getCategories } from "@/lib/data/get-categories";
+import { getAllTopics } from "@/lib/data/get-topics";
+import { NavigationProvider } from "@/components/layout/navigation-provider";
 import { getSiteSettings } from "@/lib/data/get-site-config";
 import { CategorySidebar } from "@/components/layout/category-sidebar";
 import { TrendingWidget } from "@/components/layout/sidebar-widgets/trending-widget";
@@ -19,16 +21,18 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { organizationLd, websiteLd } from "@/lib/seo/structured-data";
 import { realEmail, realSocialLinks } from "@/lib/seo/urls";
 import { resolveBrand } from "@/config/brand";
+import { SiteTracker } from "@/components/analytics/site-tracker";
 
 /** Reader-facing chrome. Everything under `(site)` gets it; `/admin` does not.
  *
  *  What renders here — the hero, the rail widgets, the dock — is whatever the
  *  newsroom switched on in the admin portal's Appearance screen. */
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [settings, heroArticles, categories] = await Promise.all([
+  const [settings, heroArticles, categories, topics] = await Promise.all([
     getSiteSettings(),
     getHeroArticles(),
     getCategories(),
+    getAllTopics(),
   ]);
 
   const { hero, homepage, rail, mobileDock } = settings;
@@ -36,10 +40,15 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
   // Only a real GA4 id ("G-XXXX") is ever put into a script.
   const analyticsId = settings.seo?.analyticsId?.trim();
   const gaId = analyticsId && /^G-[A-Z0-9]{4,20}$/i.test(analyticsId) ? analyticsId : null;
+  // Same rule for Tag Manager: only a real container id ("GTM-XXXX") is ever
+  // written into a script, so a pasted snippet cannot inject anything.
+  const tagManagerId = settings.seo?.tagManagerId?.trim().toUpperCase();
+  const gtmId = tagManagerId && /^GTM-[A-Z0-9]{4,12}$/.test(tagManagerId) ? tagManagerId : null;
   const showRail = rail.trendingWidget || rail.videoWidget || rail.footerInRail;
 
   return (
     <SiteSettingsProvider settings={settings}>
+      <NavigationProvider categories={categories} topics={topics}>
       <ThemeTokens settings={settings} />
       <div
         className={cn(
@@ -73,6 +82,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
         <Footer className={cn(rail.footerInRail && "xl:hidden")} />
         {mobileDock.enabled ? <MobileTabBar /> : null}
         <TranslateBootstrap />
+        <SiteTracker />
       </div>
       {/* Who publishes this site and how to search it — on every public page,
           which is where Google and AI search engines look for it. */}
@@ -82,6 +92,24 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           websiteLd(brand),
         ]}
       />
+      {gtmId ? (
+        <>
+          {/* Google's own snippet. The gtm.start event is what fires the
+              container's "All Pages" triggers; page changes inside the site
+              reach GTM through its History Change trigger. */}
+          <Script id="gtm" strategy="afterInteractive">
+            {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');window.gtag=window.gtag||function(){window.dataLayer.push(arguments);};`}
+          </Script>
+          <noscript>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${gtmId}`}
+              height="0"
+              width="0"
+              style={{ display: "none", visibility: "hidden" }}
+            />
+          </noscript>
+        </>
+      ) : null}
       {gaId ? (
         <>
           <Script src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`} strategy="afterInteractive" />
@@ -90,6 +118,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
           </Script>
         </>
       ) : null}
+      </NavigationProvider>
     </SiteSettingsProvider>
   );
 }

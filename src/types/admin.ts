@@ -152,11 +152,14 @@ export interface NewsItem {
   /** Whether the newsroom wants a 9:16 cut of this story's video. */
   makeReel?: boolean;
   reel?: Reel;
+  /** One reel per video inside the story body, in order. */
+  bodyReels?: Reel[];
   /** Whether this story should go out on YouTube when published. */
   postToYouTube?: boolean;
   youtube?: YouTubePost;
   categorySlug: string;
   topic?: string;
+  placements?: { categorySlug: string; topic?: string }[];
   type: NewsType;
   status: NewsStatus;
   authorId: string;

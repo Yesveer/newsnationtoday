@@ -1,4 +1,4 @@
-import { apiFetch, apiUpload, setAccessToken } from "@/lib/api/client";
+import { apiFetch, apiUpload, setAccessToken, type UploadProgress } from "@/lib/api/client";
 import { notifySessionChanged } from "@/lib/api/session-flag";
 import type {
   AdminUser,
@@ -317,6 +317,8 @@ export interface NewsInput {
   postToYouTube?: boolean;
   categorySlug: string;
   topic?: string;
+  /** More categories the story appears in, each with an optional topic. */
+  placements?: Placement[];
   type: "article" | "video" | "photo";
   tags: string[];
   isBreaking: boolean;
@@ -410,13 +412,26 @@ export interface ListNewsParams {
   author?: string;
   page?: number;
   limit?: number;
+  /** Also return how many stories each status has under the other filters. */
+  counts?: boolean;
 }
 
-export async function listNews(params: ListNewsParams = {}): Promise<Paged<NewsItem>> {
-  const data = await apiFetch<{ news: NewsItem[]; meta: { total: number; page: number; limit: number } }>(
-    `/news${toQuery({ ...params })}`,
-  );
-  return { items: data.news ?? [], total: data.meta.total, page: data.meta.page, limit: data.meta.limit };
+export async function listNews(
+  params: ListNewsParams = {},
+): Promise<Paged<NewsItem> & { counts?: Record<string, number> }> {
+  const { counts, ...rest } = params;
+  const data = await apiFetch<{
+    news: NewsItem[];
+    meta: { total: number; page: number; limit: number };
+    counts?: Record<string, number>;
+  }>(`/news${toQuery({ ...rest, counts: counts ? 1 : undefined })}`);
+  return {
+    items: data.news ?? [],
+    total: data.meta.total,
+    page: data.meta.page,
+    limit: data.meta.limit,
+    counts: data.counts,
+  };
 }
 
 export async function getNews(id: string): Promise<NewsItem> {
@@ -501,6 +516,67 @@ export async function getNewsStats(): Promise<NewsStats> {
   return apiFetch<NewsStats>("/news/stats");
 }
 
+// ---- analytics ------------------------------------------------------------
+
+export interface AnalyticsTotals {
+  pageViews: number;
+  /** Story opens. */
+  views: number;
+  /** Browsers seen on a day, summed over the days. */
+  visitors: number;
+  newVisitors: number;
+  stories: number;
+}
+
+export interface AnalyticsPoint extends AnalyticsTotals {
+  /** YYYY-MM-DD, or YYYY-MM when granularity is "month". */
+  period: string;
+}
+
+export interface NamedCount {
+  key: string;
+  label?: string;
+  count: number;
+}
+
+export interface TopStory {
+  id: string;
+  title: string;
+  category: string;
+  slug: string;
+  publishedAt?: string;
+  views: number;
+}
+
+export interface Analytics {
+  from: string;
+  to: string;
+  granularity: "day" | "month";
+  totals: AnalyticsTotals;
+  previous: AnalyticsTotals;
+  series: AnalyticsPoint[];
+  devices: NamedCount[];
+  sources: NamedCount[];
+  categories: NamedCount[];
+  /** 24 entries, IST hour 0–23. */
+  hours: number[];
+  topStories: TopStory[];
+  /** First day story views were counted. */
+  trackingSince: string;
+  /** First day page views, visitors, devices and sources were counted. */
+  detailedSince: string;
+}
+
+export async function getAnalytics(from: string, to: string): Promise<Analytics> {
+  const query = new URLSearchParams({ from, to });
+  return apiFetch<Analytics>(`/analytics?${query.toString()}`);
+}
+
+export async function getMostRead(): Promise<TopStory[]> {
+  const data = await apiFetch<{ items: TopStory[] }>("/analytics/most-read");
+  return data.items;
+}
+
 // ---- categories -----------------------------------------------------------
 
 export interface AdminCategory {
@@ -545,9 +621,17 @@ export async function reorderCategories(ids: string[]): Promise<AdminCategory[]>
 
 // ---- topics (the sub-sections inside a category) --------------------------
 
+/** One more category a story is filed in, and the topic inside it. */
+export interface Placement {
+  categorySlug: string;
+  topic?: string;
+}
+
 export interface AdminTopic {
   id: string;
   categorySlug: string;
+  /** The topic this one sits under; empty/absent = directly under the category. */
+  parentSlug?: string;
   slug: string;
   name: string;
   nameEn: string;
@@ -574,6 +658,7 @@ export async function createTopic(input: Omit<AdminTopic, "id" | "order"> & { or
 }
 
 export async function updateTopic(id: string, input: Partial<Omit<AdminTopic, "id" | "slug" | "categorySlug">>) {
+  // parentSlug "" means "move to the top level", so it is sent even when empty.
   const data = await apiFetch<{ topic: AdminTopic }>(`/topics/${id}`, { method: "PATCH", body: input });
   return data.topic;
 }
@@ -788,6 +873,8 @@ export async function listMedia(params: { kind?: AssetKind; search?: string; typ
 
 /** Uploads one file. `kind` decides which storage profile it lands in:
  *  "portal" for logos and icons, "news" for story photos and video. */
+export type { UploadProgress };
+
 export async function uploadMedia(
   file: File,
   kind: AssetKind = "portal",
@@ -795,13 +882,15 @@ export async function uploadMedia(
   purpose?: "avatar",
   /** Which news destination to store in; empty uses the default. */
   destination?: string,
+  /** Called as the upload goes; see `useUploader`. */
+  onProgress?: (progress: UploadProgress) => void,
 ): Promise<MediaAsset> {
   const form = new FormData();
   form.append("file", file);
   form.append("kind", kind);
   if (purpose) form.append("purpose", purpose);
   if (destination) form.append("destination", destination);
-  const data = await apiUpload<{ asset: MediaAsset }>("/media", form);
+  const data = await apiUpload<{ asset: MediaAsset }>("/media", form, onProgress);
   return data.asset;
 }
 

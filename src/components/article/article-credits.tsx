@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { IconCalendarTime, IconCheck, IconEdit, IconPencil } from "@tabler/icons-react";
 import { formatDateTimeLong } from "@/lib/format-date";
 import type { ArticleWithRelations } from "@/types/article";
@@ -8,7 +9,14 @@ import type { ArticleWithRelations } from "@/types/article";
  *  who put it out, and exactly when. Published and last-updated are separate
  *  lines — a story edited after publication should say so rather than quietly
  *  change under a reader who already read it. */
-export function ArticleCredits({ article }: { article: ArticleWithRelations }) {
+export function ArticleCredits({
+  article,
+  views,
+}: {
+  article: ArticleWithRelations;
+  /** The live view count (a client component), shown with the dates. */
+  views?: ReactNode;
+}) {
   const published = article.publishedAt;
   // Only worth showing when the edit is meaningfully after publication.
   const edited =
@@ -62,6 +70,7 @@ export function ArticleCredits({ article }: { article: ArticleWithRelations }) {
         {article.readingTimeMinutes ? (
           <span>{article.readingTimeMinutes} मिनट का पाठ</span>
         ) : null}
+        {views}
       </div>
     </div>
   );

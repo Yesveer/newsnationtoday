@@ -71,7 +71,20 @@ const statusTabs: { value: NewsStatus | "all"; label: string; labelEn: string }[
   { value: "rejected", label: "रिजेक्टेड", labelEn: "Rejected" },
 ];
 
-const PAGE_SIZE = 10;
+const PAGE_SIZES = [10, 25, 50, 100];
+
+/** Page numbers to show: the first, the last, and two either side of the
+ *  current one, with "…" for the gaps — 1 … 6 7 [8] 9 10 … 15. */
+function pageList(current: number, count: number): (number | "gap")[] {
+  const pages = new Set([1, count, current - 2, current - 1, current, current + 1, current + 2]);
+  const sorted = [...pages].filter((value) => value >= 1 && value <= count).sort((a, b) => a - b);
+  const out: (number | "gap")[] = [];
+  sorted.forEach((value, index) => {
+    if (index > 0 && value - sorted[index - 1] > 1) out.push("gap");
+    out.push(value);
+  });
+  return out;
+}
 
 export function NewsTableView({
   title,
@@ -89,73 +102,80 @@ export function NewsTableView({
   const [category, setCategory] = useState("all");
   const [scope, setScope] = useState<"all" | "mine">(role === "reporter" ? "mine" : "all");
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [selected, setSelected] = useState<string[]>([]);
   const [pendingDelete, setPendingDelete] = useState<NewsItem | null>(null);
 
   const isReporter = role === "reporter";
   const [items, setItems] = useState<NewsItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<Record<string, number>>({});
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Which request the table is showing; loading is "the latest has not
+  // answered yet", so no state is set before the fetch returns.
+  const [loadedKey, setLoadedKey] = useState("");
+  const [reloads, setReloads] = useState(0);
 
-  // The API already scopes a reporter to their own stories; the filters here
-  // only narrow what it returns. Fetching is kept free of setState so the
-  // mount effect can await before touching React state.
-  const fetchPage = useCallback(async () => {
-    try {
-      const page = await api.listNews({ limit: 100, type: onlyVideos ? "video" : undefined });
-      return { items: page.items, error: null as string | null };
-    } catch (error) {
-      return {
-        items: [] as NewsItem[],
-        error:
-          error instanceof ApiError
-            ? error.message
-            : t("सर्वर से संपर्क नहीं हो पाया।", "Could not reach the server."),
-      };
-    }
-  }, [onlyVideos, t]);
+  // Search waits for a pause in typing instead of a request per keystroke.
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(query.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
 
-  const apply = useCallback((result: { items: NewsItem[]; error: string | null }) => {
-    setItems(result.items);
-    setLoadError(result.error);
-    setLoading(false);
-  }, []);
+  // Everything is filtered and paged by the API, so every story is reachable
+  // however many there are. A reporter is scoped to their own by the API too.
+  const params = useMemo<api.ListNewsParams>(
+    () => ({
+      page,
+      limit: pageSize,
+      status: status === "all" ? undefined : status,
+      category: category === "all" ? undefined : category,
+      type: onlyVideos ? "video" : undefined,
+      author: !isReporter && scope === "mine" ? user.id : undefined,
+      search: search || undefined,
+      counts: true,
+    }),
+    [page, pageSize, status, category, onlyVideos, isReporter, scope, user.id, search],
+  );
+  const requestKey = `${JSON.stringify(params)}|${reloads}`;
+  const loading = loadedKey !== requestKey;
 
   useEffect(() => {
     let active = true;
     void (async () => {
-      const result = await fetchPage();
-      if (active) apply(result);
+      try {
+        const result = await api.listNews(params);
+        if (!active) return;
+        setItems(result.items);
+        setTotal(result.total);
+        setCounts(result.counts ?? {});
+        setLoadError(null);
+      } catch (error) {
+        if (!active) return;
+        setItems([]);
+        setTotal(0);
+        setLoadError(
+          error instanceof ApiError ? error.message : t("सर्वर से संपर्क नहीं हो पाया।", "Could not reach the server."),
+        );
+      }
+      if (active) setLoadedKey(requestKey);
     })();
     return () => {
       active = false;
     };
-  }, [fetchPage, apply]);
+  }, [params, requestKey, t]);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    apply(await fetchPage());
-  }, [fetchPage, apply]);
+    setReloads((count) => count + 1);
+  }, []);
 
-  const filtered = useMemo(() => {
-    return items.filter((item) => {
-      if (onlyVideos && item.type !== "video") return false;
-      // A reporter may only ever see their own desk of stories.
-      if (isReporter && item.authorId !== user.id) return false;
-      if (!isReporter && scope === "mine" && item.authorId !== user.id) return false;
-      if (status !== "all" && item.status !== status) return false;
-      if (category !== "all" && item.categorySlug !== category) return false;
-      if (query.trim()) {
-        const haystack = `${item.title} ${item.authorName} ${item.tags.join(" ")}`.toLowerCase();
-        if (!haystack.includes(query.trim().toLowerCase())) return false;
-      }
-      return true;
-    });
-  }, [items, onlyVideos, isReporter, user.id, scope, status, category, query]);
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const firstShown = total ? (Math.min(page, pageCount) - 1) * pageSize + 1 : 0;
   const currentPage = Math.min(page, pageCount);
-  const rows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const rows = items;
   const allOnPageSelected = rows.length > 0 && rows.every((row) => selected.includes(row.id));
 
   const toggleAll = () => {
@@ -166,14 +186,10 @@ export function NewsTableView({
     );
   };
 
-  const counts = useMemo(() => {
-    const base = items.filter((item) => (isReporter ? item.authorId === user.id : true));
-    return statusTabs.reduce<Record<string, number>>((acc, tab) => {
-      acc[tab.value] =
-        tab.value === "all" ? base.length : base.filter((item) => item.status === tab.value).length;
-      return acc;
-    }, {});
-  }, [items, isReporter, user.id]);
+  const tabCounts = useMemo(() => {
+    const all = Object.values(counts).reduce((sum, value) => sum + value, 0);
+    return { ...counts, all } as Record<string, number>;
+  }, [counts]);
 
   const report = (error: unknown, fallback: string) => {
     toast.error(error instanceof ApiError ? error.message : fallback);
@@ -227,9 +243,12 @@ export function NewsTableView({
                 size="sm"
                 variant="outline"
                 onClick={async () => {
-                  const chosen = items.filter((item) => selected.includes(item.id));
-                  await Promise.all(chosen.map((item) => api.changeNewsStatus(item.id, "published").catch(() => null)));
-                  toast.success(t(`${chosen.length} खबरें पब्लिश हुईं`, `Published ${chosen.length}`));
+                  // By id: the selection can span pages, and only one page is loaded.
+                  const results = await Promise.all(
+                    selected.map((id) => api.changeNewsStatus(id, "published").then(() => true).catch(() => false)),
+                  );
+                  const done = results.filter(Boolean).length;
+                  toast.success(t(`${done} खबरें पब्लिश हुईं`, `Published ${done}`));
                   setSelected([]);
                   await load();
                 }}
@@ -265,7 +284,7 @@ export function NewsTableView({
           {statusTabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="rounded-md text-[13px]">
               {t(tab.label, tab.labelEn)}
-              <span className="ml-1 text-[11px] text-text-muted tabular-nums">{counts[tab.value] ?? 0}</span>
+              <span className="ml-1 text-[11px] text-text-muted tabular-nums">{tabCounts[tab.value] ?? 0}</span>
             </TabsTrigger>
           ))}
         </TabsList>
@@ -306,7 +325,13 @@ export function NewsTableView({
             </SelectContent>
           </Select>
           {!isReporter ? (
-            <Select value={scope} onValueChange={(value) => setScope(value as "all" | "mine")}>
+            <Select
+              value={scope}
+              onValueChange={(value) => {
+                setScope(value as "all" | "mine");
+                setPage(1);
+              }}
+            >
               <SelectTrigger className="h-9 w-full sm:w-36">
                 <SelectValue />
               </SelectTrigger>
@@ -496,28 +521,61 @@ export function NewsTableView({
         <div className="flex flex-col items-center justify-between gap-2 border-t p-3 sm:flex-row">
           <p className="text-[12px] text-text-muted">
             {t(
-              `${filtered.length} में से ${rows.length} दिख रही हैं`,
-              `Showing ${rows.length} of ${filtered.length}`,
+              `${total} में से ${firstShown}–${firstShown ? firstShown + rows.length - 1 : 0} दिख रही हैं`,
+              `Showing ${firstShown}–${firstShown ? firstShown + rows.length - 1 : 0} of ${total}`,
             )}
             {selected.length > 0 ? t(` · ${selected.length} चुनी गईं`, ` · ${selected.length} selected`) : ""}
           </p>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
+            <Select
+              value={String(pageSize)}
+              onValueChange={(value) => {
+                setPageSize(Number(value));
+                setPage(1);
+              }}
+            >
+              <SelectTrigger className="h-8 w-[112px] text-[12px]" aria-label={t("एक पेज पर", "Per page")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PAGE_SIZES.map((size) => (
+                  <SelectItem key={size} value={String(size)}>
+                    {t(`${size} / पेज`, `${size} / page`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button
               variant="outline"
               size="sm"
               disabled={currentPage === 1}
-              onClick={() => setPage((value) => value - 1)}
+              onClick={() => setPage(currentPage - 1)}
             >
               {t("पिछला", "Previous")}
             </Button>
-            <span className="px-1 text-[12px] tabular-nums text-text-muted">
-              {currentPage} / {pageCount}
-            </span>
+            {pageList(currentPage, pageCount).map((entry, index) =>
+              entry === "gap" ? (
+                <span key={`gap-${index}`} className="px-1 text-[12px] text-text-muted">
+                  …
+                </span>
+              ) : (
+                <Button
+                  key={entry}
+                  variant={entry === currentPage ? "default" : "outline"}
+                  size="sm"
+                  className="min-w-8 px-2 tabular-nums"
+                  aria-current={entry === currentPage ? "page" : undefined}
+                  onClick={() => setPage(entry)}
+                >
+                  {entry}
+                </Button>
+              ),
+            )}
             <Button
               variant="outline"
               size="sm"
               disabled={currentPage === pageCount}
-              onClick={() => setPage((value) => value + 1)}
+              onClick={() => setPage(currentPage + 1)}
             >
               {t("अगला", "Next")}
             </Button>

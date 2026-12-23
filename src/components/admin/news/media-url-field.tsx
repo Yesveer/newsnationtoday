@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { toast } from "sonner";
 import { IconUpload, IconX } from "@tabler/icons-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
+import { UploadProgressBar, useUploader } from "@/components/admin/upload/upload-progress";
 import { ApiError } from "@/lib/api/client";
-import * as api from "@/lib/api/admin";
 
 /** A media field that takes a file or a link.
  *
@@ -32,12 +32,12 @@ export function MediaUrlField({
 }) {
   const { t } = useAdminLang();
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const uploader = useUploader();
+  const busy = uploader.uploading;
 
   const upload = async (file: File) => {
-    setBusy(true);
     try {
-      const asset = await api.uploadMedia(file, "news", undefined, destination);
+      const asset = await uploader.upload(file, "news", { destination });
       onChange(asset.url);
       toast.success(t("अपलोड हो गया", "Uploaded"));
     } catch (error) {
@@ -45,8 +45,6 @@ export function MediaUrlField({
         error instanceof ApiError ? error.message : t("अपलोड नहीं हुआ", "Could not upload"),
         { duration: 10000 },
       );
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -93,7 +91,7 @@ export function MediaUrlField({
           onClick={() => input.current?.click()}
         >
           <IconUpload className="size-4" />
-          {busy ? t("हो रहा है…", "Working…") : t("अपलोड", "Upload")}
+          {busy ? t("अपलोड हो रहा है…", "Uploading…") : t("अपलोड", "Upload")}
         </Button>
         {value ? (
           <Button
@@ -108,6 +106,7 @@ export function MediaUrlField({
           </Button>
         ) : null}
       </div>
+      <UploadProgressBar progress={uploader.progress} />
     </div>
   );
 }

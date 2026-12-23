@@ -295,6 +295,22 @@ export function SettingsView() {
                   className="font-mono text-[13px]"
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="seo-gtm">{t("Google Tag Manager ID", "Google Tag Manager ID")}</Label>
+                <Input
+                  id="seo-gtm"
+                  placeholder="GTM-XXXXXXX"
+                  value={seo.tagManagerId ?? ""}
+                  onChange={(event) => patch({ seo: { ...seo, tagManagerId: event.target.value.trim() } })}
+                  className="font-mono text-[13px]"
+                />
+                <p className="text-[11.5px] text-text-muted">
+                  {t(
+                    "सिर्फ़ ID डालिए, पूरा कोड नहीं। अगर GA4 भी Tag Manager के अंदर लगा है, तो ऊपर वाला Analytics ID खाली रखें — वरना हर विज़िट दो बार गिनी जाएगी।",
+                    "Only the ID, not the whole snippet. If GA4 is also set up inside Tag Manager, leave the Analytics ID above empty — otherwise every visit is counted twice.",
+                  )}
+                </p>
+              </div>
               {/* Search Console and Bing Webmaster Tools both offer an "HTML
                   tag" check: paste only the content="…" value here. */}
               <div className="space-y-1.5">

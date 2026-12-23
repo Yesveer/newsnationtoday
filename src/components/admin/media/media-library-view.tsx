@@ -22,6 +22,7 @@ import { PageHeader } from "@/components/admin/page-header";
 import { StatCard } from "@/components/admin/stat-card";
 import { useAdminSession } from "@/components/admin/admin-session";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
+import { UploadProgressBar, useUploader } from "@/components/admin/upload/upload-progress";
 import { formatRelative } from "@/lib/admin/format";
 import { ApiError } from "@/lib/api/client";
 import * as api from "@/lib/api/admin";
@@ -44,7 +45,9 @@ export function MediaLibraryView() {
   const [usage, setUsage] = useState<api.MediaUsage>({});
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
+  // A batch stays "uploading" between files; the bar shows the current one.
   const [uploading, setUploading] = useState(false);
+  const uploader = useUploader();
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -101,9 +104,9 @@ export function MediaLibraryView() {
 
     setUploading(true);
     let failed = 0;
-    for (const file of list) {
+    for (const [index, file] of list.entries()) {
       try {
-        await api.uploadMedia(file, kind);
+        await uploader.upload(file, kind, { index: index + 1, count: list.length });
       } catch (apiError) {
         failed += 1;
         toast.error(
@@ -158,6 +161,8 @@ export function MediaLibraryView() {
           </>
         }
       />
+
+      <UploadProgressBar progress={uploader.progress} />
 
       <input
         ref={fileInput}

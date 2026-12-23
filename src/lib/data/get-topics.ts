@@ -1,4 +1,4 @@
-import { fetchTopics } from "@/lib/api/public";
+import { fetchAllTopics, fetchTopics } from "@/lib/api/public";
 import { categoryTopics } from "@/config/topics.config";
 import type { Topic } from "@/config/topics.config";
 
@@ -9,4 +9,9 @@ export async function getTopicsForCategory(categorySlug: string): Promise<Topic[
   const topics = await fetchTopics(categorySlug);
   if (topics.length > 0) return topics;
   return categoryTopics[categorySlug]?.topics ?? [];
+}
+
+/** Every category's visible topics, for the navigation. */
+export async function getAllTopics(): Promise<Record<string, Topic[]>> {
+  return fetchAllTopics();
 }

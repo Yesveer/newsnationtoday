@@ -27,11 +27,15 @@ import {
   IconWorld,
   IconZoomCheck,
 } from "@tabler/icons-react";
-import type { ComponentType } from "react";
+import { useState, type ComponentType } from "react";
+import { IconChevronRight } from "@tabler/icons-react";
 import { categoriesConfig } from "@/config/categories.config";
 import { useLanguage } from "@/components/i18n/language-provider";
 import { useSiteSettings } from "@/components/site/site-settings-provider";
 import type { Category } from "@/types/category";
+import type { Topic } from "@/config/topics.config";
+import { useNavigation } from "@/components/layout/navigation-provider";
+import { childrenOf, pathOf } from "@/lib/topic-tree";
 import { cn } from "@/lib/cn";
 
 type IconComponent = ComponentType<{ className?: string; stroke?: number }>;
@@ -90,12 +94,86 @@ function IconTile({ color, children }: { color: string; children: React.ReactNod
   );
 }
 
+/** A category's topics, nested as deep as the newsroom built them. Each row
+ *  links to its topic page; the arrow opens the topics inside it. */
+function TopicBranch({
+  categorySlug,
+  topics,
+  parent,
+  depth,
+  activeTopic,
+  open,
+  onToggle,
+}: {
+  categorySlug: string;
+  topics: Topic[];
+  parent: string;
+  depth: number;
+  activeTopic: string;
+  open: Set<string>;
+  onToggle: (key: string) => void;
+}) {
+  const { language } = useLanguage();
+  const items = childrenOf(topics, parent);
+  if (items.length === 0) return null;
+
+  return (
+    <ul className={cn("flex flex-col gap-0.5 border-l border-border", depth === 0 ? "ml-[26px] pl-2" : "ml-3 pl-2")}>
+      {items.map((topic) => {
+        const key = `${categorySlug}/${topic.slug}`;
+        const hasChildren = childrenOf(topics, topic.slug).length > 0;
+        const isOpen = open.has(key);
+        const active = topic.slug === activeTopic;
+        return (
+          <li key={topic.slug}>
+            <div className="flex items-center">
+              <Link
+                href={`/${categorySlug}/topic/${topic.slug}`}
+                className={cn(
+                  "flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-1.5 text-[13.5px] transition-colors hover:bg-surface-muted",
+                  active ? "bg-surface-muted font-semibold text-text" : "text-text-muted hover:text-text",
+                )}
+              >
+                <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: topic.color }} />
+                <span className="truncate">{language === "en" ? topic.nameEn : topic.name}</span>
+              </Link>
+              {hasChildren ? (
+                <button
+                  type="button"
+                  onClick={() => onToggle(key)}
+                  aria-expanded={isOpen}
+                  aria-label={language === "en" ? "Show sub-topics" : "सब-टॉपिक दिखाएं"}
+                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-text-muted hover:bg-surface-muted hover:text-text"
+                >
+                  <IconChevronRight className={cn("size-3.5 transition-transform", isOpen && "rotate-90")} />
+                </button>
+              ) : null}
+            </div>
+            {hasChildren && isOpen ? (
+              <TopicBranch
+                categorySlug={categorySlug}
+                topics={topics}
+                parent={topic.slug}
+                depth={depth + 1}
+                activeTopic={activeTopic}
+                open={open}
+                onToggle={onToggle}
+              />
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** The list comes from the database, so adding, renaming, recolouring or
- *  reordering a category in the admin portal changes this navigation. The
+ *  reordering a category in the admin portal changes this navigation. Only
+ *  categories switched "visible" are listed; each opens into its topics. The
  *  static config is only a fallback for when the API is unreachable. */
 export function CategoryLinks({
   className,
-  categories,
+  categories: given,
 }: {
   className?: string;
   categories?: Category[];
@@ -103,9 +181,36 @@ export function CategoryLinks({
   const pathname = usePathname();
   const { language, t } = useLanguage();
   const { sidebar } = useSiteSettings();
-  const activeSlug = pathname.split("/")[1];
+  const navigation = useNavigation();
+  const segments = pathname.split("/");
+  const activeSlug = segments[1];
+  // /{category}/topic/{slug}
+  const activeTopic = segments[2] === "topic" ? decodeURIComponent(segments[3] ?? "") : "";
 
-  const items = (categories?.length ? categories : categoriesConfig).slice().sort((a, b) => a.order - b.order);
+  const source = given?.length ? given : navigation.categories.length ? navigation.categories : categoriesConfig;
+  const items = source
+    .filter((category) => (category as Category).visible !== false)
+    .slice()
+    .sort((a, b) => a.order - b.order);
+
+  // The section being read starts open, down to the topic on screen.
+  const [open, setOpen] = useState<Set<string>>(() => {
+    const start = new Set<string>();
+    if (activeSlug) {
+      start.add(activeSlug);
+      for (const topic of pathOf(navigation.topics[activeSlug] ?? [], activeTopic)) {
+        start.add(`${activeSlug}/${topic.slug}`);
+      }
+    }
+    return start;
+  });
+  const toggle = (key: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
 
   return (
     <nav className={cn("flex flex-col gap-0.5", className)}>
@@ -126,39 +231,66 @@ export function CategoryLinks({
           const Icon = categoryIcons[category.slug] ?? IconFlame;
           const active = category.slug === activeSlug;
           const isNew = Boolean(category.isNew);
+          const topics = navigation.topics[category.slug] ?? [];
+          const isOpen = open.has(category.slug);
           return (
-            <Link
-              key={category.slug}
-              href={`/${category.slug}`}
-              className={cn(
-                "group flex items-center gap-3 rounded-xl px-2.5 py-2 text-[15px] font-semibold transition-colors",
-                active ? "bg-surface-muted text-text" : "text-text hover:bg-surface-muted",
-              )}
-            >
-              {sidebar.showCategoryIcons ? (
-                <IconTile color={category.color ?? "#FF5C00"}>
-                  {/* A logo set in the admin portal wins over the built-in icon. */}
-                  {"iconUrl" in category && category.iconUrl ? (
-                    <Image
-                      src={category.iconUrl}
-                      alt=""
-                      width={19}
-                      height={19}
-                      className="size-[19px] object-contain"
-                      unoptimized
-                    />
-                  ) : (
-                    <Icon className="size-[19px]" stroke={1.7} />
+            <div key={category.slug} className="flex flex-col gap-0.5">
+              <div className="flex items-center">
+                <Link
+                  href={`/${category.slug}`}
+                  className={cn(
+                    "group flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 py-2 text-[15px] font-semibold transition-colors",
+                    active && !activeTopic ? "bg-surface-muted text-text" : "text-text hover:bg-surface-muted",
                   )}
-                </IconTile>
+                >
+                  {sidebar.showCategoryIcons ? (
+                    <IconTile color={category.color ?? "#FF5C00"}>
+                      {/* A logo set in the admin portal wins over the built-in icon. */}
+                      {"iconUrl" in category && category.iconUrl ? (
+                        <Image
+                          src={category.iconUrl}
+                          alt=""
+                          width={19}
+                          height={19}
+                          className="size-[19px] object-contain"
+                          unoptimized
+                        />
+                      ) : (
+                        <Icon className="size-[19px]" stroke={1.7} />
+                      )}
+                    </IconTile>
+                  ) : null}
+                  <span className="truncate">{language === "en" ? category.nameEn : category.name}</span>
+                  {isNew && sidebar.showNewBadges && (
+                    <span className="ml-auto rounded bg-live px-1.5 py-0.5 text-[9px] font-bold text-live-foreground">
+                      NEW
+                    </span>
+                  )}
+                </Link>
+                {topics.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => toggle(category.slug)}
+                    aria-expanded={isOpen}
+                    aria-label={language === "en" ? "Show topics" : "टॉपिक दिखाएं"}
+                    className="flex size-8 shrink-0 items-center justify-center rounded-lg text-text-muted hover:bg-surface-muted hover:text-text"
+                  >
+                    <IconChevronRight className={cn("size-4 transition-transform", isOpen && "rotate-90")} />
+                  </button>
+                ) : null}
+              </div>
+              {isOpen ? (
+                <TopicBranch
+                  categorySlug={category.slug}
+                  topics={topics}
+                  parent=""
+                  depth={0}
+                  activeTopic={active ? activeTopic : ""}
+                  open={open}
+                  onToggle={toggle}
+                />
               ) : null}
-              <span className="truncate">{language === "en" ? category.nameEn : category.name}</span>
-              {isNew && sidebar.showNewBadges && (
-                <span className="ml-auto rounded bg-live px-1.5 py-0.5 text-[9px] font-bold text-live-foreground">
-                  NEW
-                </span>
-              )}
-            </Link>
+            </div>
           );
       })}
     </nav>

@@ -8,7 +8,9 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import Link from "next/link";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
+import { useAdminSession } from "@/components/admin/admin-session";
 
 const chartConfig = {
   views: { label: "व्यूज़", color: "var(--accent)" },
@@ -25,6 +27,7 @@ export function TrafficChart({
   trackingSince?: string;
 }) {
   const { t, language } = useAdminLang();
+  const { can } = useAdminSession();
   const locale = language === "en" ? "en-IN" : "hi-IN";
 
   const totalViews = data.reduce((sum, point) => sum + point.views, 0);
@@ -46,8 +49,13 @@ export function TrafficChart({
   return (
     <Card className="min-w-0 gap-4">
       <CardHeader>
-        <CardTitle className="font-display text-base font-bold">
+        <CardTitle className="flex items-center justify-between gap-2 font-display text-base font-bold">
           {t("ट्रैफ़िक — पिछले 14 दिन", "Traffic — last 14 days")}
+          {can("settings.manage") ? (
+            <Link href="/admin/analytics" className="text-[12.5px] font-semibold text-accent hover:underline">
+              {t("पूरा एनालिटिक्स →", "Full analytics →")}
+            </Link>
+          ) : null}
         </CardTitle>
         <CardDescription>{description}</CardDescription>
       </CardHeader>

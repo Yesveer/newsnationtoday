@@ -32,6 +32,7 @@ import { LanguageSettingsPanel } from "@/components/admin/appearance/language-se
 import { defaultAppearance, type NavItemSetting } from "@/config/appearance.config";
 import { DEFAULT_FAVICON_URL } from "@/config/brand";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
+import { UploadProgressBar, useUploader } from "@/components/admin/upload/upload-progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/client";
 import * as api from "@/lib/api/admin";
@@ -67,9 +68,11 @@ export function AppearanceView() {
   // what every reader sees.
   const [settings, setSettings] = useState<SiteSettings>(defaultAppearance);
   const logoInput = useRef<HTMLInputElement>(null);
-  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const logoUploader = useUploader();
+  const uploadingLogo = logoUploader.uploading;
   const faviconInput = useRef<HTMLInputElement>(null);
-  const [uploadingFavicon, setUploadingFavicon] = useState(false);
+  const faviconUploader = useUploader();
+  const uploadingFavicon = faviconUploader.uploading;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,9 +108,8 @@ export function AppearanceView() {
 
   // The logo goes to the portal storage profile, same as category icons.
   const uploadLogo = async (file: File) => {
-    setUploadingLogo(true);
     try {
-      const asset = await api.uploadMedia(file, "portal");
+      const asset = await logoUploader.upload(file, "portal");
       update("brand", { logoUrl: asset.url });
       toast.success(t("लोगो अपलोड हो गया", "Logo uploaded"), {
         description: t("सेव करना न भूलें।", "Remember to save."),
@@ -116,15 +118,12 @@ export function AppearanceView() {
       toast.error(
         apiError instanceof ApiError ? apiError.message : t("अपलोड नहीं हुआ", "The upload did not go through"),
       );
-    } finally {
-      setUploadingLogo(false);
     }
   };
 
   const uploadFavicon = async (file: File) => {
-    setUploadingFavicon(true);
     try {
-      const asset = await api.uploadMedia(file, "portal");
+      const asset = await faviconUploader.upload(file, "portal");
       update("brand", { faviconUrl: asset.url });
       toast.success(t("फ़ेविकॉन अपलोड हो गया", "Favicon uploaded"), {
         description: t("सेव करना न भूलें।", "Remember to save."),
@@ -133,8 +132,6 @@ export function AppearanceView() {
       toast.error(
         apiError instanceof ApiError ? apiError.message : t("अपलोड नहीं हुआ", "The upload did not go through"),
       );
-    } finally {
-      setUploadingFavicon(false);
     }
   };
 
@@ -295,6 +292,7 @@ export function AppearanceView() {
                         ? t("अपलोड हो रहा है…", "Uploading…")
                         : t("नया लोगो अपलोड करें", "Upload a new logo")}
                     </Button>
+                    <UploadProgressBar progress={logoUploader.progress} />
                     <p className="text-[11px] text-text-muted">
                       {t("PNG या SVG · पारदर्शी बैकग्राउंड · कम से कम 900×300", "PNG or SVG · transparent background · at least 900×300")}
                     </p>
@@ -342,6 +340,7 @@ export function AppearanceView() {
                         </Button>
                       ) : null}
                     </div>
+                    <UploadProgressBar progress={faviconUploader.progress} />
                     <p className="text-[11px] text-text-muted">
                       {t(
                         "ब्राउज़र टैब का आइकन · चौकोर PNG · कम से कम 512×512",

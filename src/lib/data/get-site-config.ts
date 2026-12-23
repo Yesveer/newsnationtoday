@@ -17,6 +17,8 @@ export interface SiteSettings extends AppearanceSettings {
     metaDescription?: string;
     keywords?: string;
     analyticsId?: string;
+    /** Google Tag Manager container, "GTM-XXXXXXX". */
+    tagManagerId?: string;
     indexing?: boolean;
     /** The content="" value of Google Search Console's HTML-tag check. */
     googleVerification?: string;

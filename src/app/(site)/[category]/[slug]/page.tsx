@@ -8,6 +8,10 @@ import { ArticleCredits } from "@/components/article/article-credits";
 import { ArticleSocialLinks } from "@/components/article/article-social-links";
 import { RelatedArticles } from "@/components/article/related-articles";
 import { ViewTracker } from "@/components/article/view-tracker";
+import { ArticleFiling } from "@/components/article/article-filing";
+import { getCategories } from "@/lib/data/get-categories";
+import { getAllTopics } from "@/lib/data/get-topics";
+import { pathOf } from "@/lib/topic-tree";
 import { JsonLd } from "@/components/seo/json-ld";
 import { readingMinutes } from "@/lib/sanitize-story";
 import { absoluteUrl, articlePath, authorPath } from "@/lib/seo/urls";
@@ -76,7 +80,14 @@ export default async function ArticlePage({
   const article = await getArticleByCategoryAndSlug(category, slug);
   if (!article) notFound();
 
-  const [related, brand] = await Promise.all([getRelatedArticles(article, 3), getBrand()]);
+  const [related, brand, categories, topics] = await Promise.all([
+    getRelatedArticles(article, 3),
+    getBrand(),
+    getCategories(),
+    getAllTopics(),
+  ]);
+  const filings = [{ categorySlug: article.category.slug, topic: article.topic }, ...(article.placements ?? [])];
+  const topicTrail = pathOf(topics[article.category.slug] ?? [], article.topic);
   const minutes = article.readingTimeMinutes ?? readingMinutes(article.bodyHtml);
 
   // Search engines and aggregators read the byline chain from here, not from
@@ -84,17 +95,24 @@ export default async function ArticlePage({
   return (
     <div className="flex flex-col gap-6">
       <ArticleHeader article={article} />
-      <ArticleCredits article={{ ...article, readingTimeMinutes: minutes }} />
+      <ArticleCredits
+        article={{ ...article, readingTimeMinutes: minutes }}
+        views={<ViewTracker articleId={article.id} initialViews={article.views} />}
+      />
+      <ArticleFiling filings={filings} categories={categories} topics={topics} />
       <ArticleBody bodyHtml={article.bodyHtml} />
       <ArticleSocialLinks links={article.socialLinks} />
       <RelatedArticles articles={related} />
-      <ViewTracker articleId={article.id} />
       <JsonLd
         data={[
           newsArticleLd(article, brand),
           breadcrumbLd([
             { name: "होम", path: "/" },
             { name: article.category.name, path: `/${article.category.slug}` },
+            ...topicTrail.map((topic) => ({
+              name: topic.name,
+              path: `/${article.category.slug}/topic/${topic.slug}`,
+            })),
             { name: article.title, path: articlePath(article.category.slug, article.slug) },
           ]),
         ]}

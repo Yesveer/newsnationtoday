@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { getCategoryBySlug } from "@/lib/data/get-categories";
 import { getArticlesByCategory } from "@/lib/data/get-articles";
 import { NewsFeed } from "@/components/home/news-feed";
-import { TopicExplorer } from "@/components/topics/topic-explorer";
+import { TopicGrid } from "@/components/topics/topic-grid";
+import { childrenOf } from "@/lib/topic-tree";
 import { CategoryHeading } from "@/components/topics/category-heading";
 import { categoryTopics } from "@/config/topics.config";
 import { getTopicsForCategory } from "@/lib/data/get-topics";
@@ -54,9 +55,16 @@ export default async function CategoryPage({
         ])}
       />
 
-      {topics.length > 0 ? (
-        <TopicExplorer articles={articles} topics={topics} searchKey={searchKey} />
-      ) : articles.length === 0 ? (
+      {/* The category's top-level topics; each opens its own page, where
+          anything inside it is listed in turn. */}
+      <TopicGrid
+        categorySlug={category.slug}
+        items={childrenOf(topics, "")}
+        allTopics={topics}
+        searchKey={searchKey}
+      />
+
+      {articles.length === 0 ? (
         <p className="text-text-muted">इस श्रेणी में फ़िलहाल कोई खबर उपलब्ध नहीं है।</p>
       ) : (
         <NewsFeed articles={articles} />

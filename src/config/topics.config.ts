@@ -7,6 +7,9 @@ export interface Topic {
   color: string;
   /** Custom logo set in the admin portal; wins over the built-in icon. */
   iconUrl?: string;
+  /** The topic this one sits under; absent = directly under the category. */
+  parentSlug?: string;
+  order?: number;
 }
 
 /** Indian states + the most newsworthy UTs. */

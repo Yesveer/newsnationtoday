@@ -67,5 +67,11 @@ export async function getHeroArticles(count = 8): Promise<ArticleWithRelations[]
  *  ever meant someone attached a clip; the feed can only play what has
  *  actually been cut to vertical. */
 export async function getReelArticles(): Promise<ArticleWithRelations[]> {
-  return fetchArticles({ hasReel: true, limit: 50 });
+  const stories = await fetchArticles({ hasReel: true, limit: 50 });
+  // Every reel is its own item in the feed — the cover video's first, then
+  // one per video in the story body — each still linking to its story.
+  return stories.flatMap((story) => {
+    const reels = [...(story.reel ? [story.reel] : []), ...(story.bodyReels ?? [])];
+    return reels.map((reel, index) => ({ ...story, id: index === 0 ? story.id : `${story.id}-${index}`, reel }));
+  });
 }

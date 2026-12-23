@@ -81,6 +81,7 @@ import { RichTextEditor } from "@/components/admin/news/rich-text-editor";
 import { SocialLinksField } from "@/components/admin/news/social-links-field";
 import { ReviewerPicker } from "@/components/admin/news/reviewer-picker";
 import { MediaUrlField } from "@/components/admin/news/media-url-field";
+import { PlacementsField, TopicCascade } from "@/components/admin/news/filing-fields";
 import { ReelStatus } from "@/components/admin/news/reel-status";
 import { YouTubeStatus } from "@/components/admin/news/youtube-status";
 import { useAdminSession } from "@/components/admin/admin-session";
@@ -148,6 +149,7 @@ const makeEditorSchema = (t: (hi: string, en: string) => string) =>
     coverImageUrl: z.string().optional(),
     categorySlug: z.string().min(1, t("कैटेगरी चुनें", "Pick a category")),
     topic: z.string().optional(),
+    placements: z.array(z.object({ categorySlug: z.string(), topic: z.string().optional() })),
     tags: z.string().optional(),
     isBreaking: z.boolean(),
     isFeatured: z.boolean(),
@@ -233,6 +235,7 @@ export function ArticleEditor({
       coverImageUrl: item?.coverImageUrl ?? "",
       categorySlug: item?.categorySlug ?? "desh",
       topic: item?.topic ?? "",
+      placements: item?.placements ?? [],
       tags: item?.tags.join(", ") ?? "",
       isBreaking: item?.isBreaking ?? false,
       isFeatured: item?.isFeatured ?? false,
@@ -240,7 +243,9 @@ export function ArticleEditor({
       reviewerIds: item?.reviewers?.map((person) => person.id) ?? [],
       coverVideoUrl: item?.coverVideoUrl ?? "",
       mediaDestinationId: item?.mediaDestinationId ?? "",
-      makeReel: item?.makeReel ?? false,
+      // On for a new story: every video in it becomes a reel unless the
+      // writer switches it off. Saved stories keep what they had.
+      makeReel: item?.makeReel ?? true,
       postToYouTube: item?.postToYouTube ?? false,
       socialLinks: item?.socialLinks ?? [],
       metaTitle: item?.seo.metaTitle ?? "",
@@ -274,6 +279,9 @@ export function ArticleEditor({
   const categorySlug = form.watch("categorySlug");
   const coverImageUrl = form.watch("coverImageUrl");
   const hasCoverVideo = Boolean(form.watch("coverVideoUrl")?.trim());
+  // Videos placed inside the story get a reel each, like the cover video.
+  const bodyVideoCount = (form.watch("body")?.match(/<(?:video|source)\b[^>]*\ssrc=/gi) ?? []).length;
+  const hasAnyVideo = hasCoverVideo || bodyVideoCount > 0;
   // Watched, not read once: an upload inside the body must go to the bucket
   // the reporter has selected right now, not the one selected at mount.
   const mediaDestinationId = form.watch("mediaDestinationId");
@@ -298,14 +306,16 @@ export function ArticleEditor({
     setCoverKindState(next);
     if (next === "photo") {
       form.setValue("coverVideoUrl", "", { shouldValidate: true });
-      form.setValue("makeReel", false);
     } else {
       form.setValue("coverImageUrl", "", { shouldValidate: true });
     }
   };
   // Topics are per category and live in the database, so the list refreshes
   // whenever the category changes.
-  const [topicOptions, setTopicOptions] = useState<api.AdminTopic[]>([]);
+  // Categories and every topic come from the database, so a section added
+  // in the admin portal is offered here straight away.
+  const [categoryList, setCategoryList] = useState<api.AdminCategory[]>([]);
+  const [allTopics, setAllTopics] = useState<api.AdminTopic[]>([]);
   // Who can review. Any of them may act on the story; picking one says who is
   // expected to, and that person is the one the email is addressed to.
   const [reviewers, setReviewers] = useState<api.Reviewer[]>([]);
@@ -318,13 +328,19 @@ export function ArticleEditor({
   useEffect(() => {
     let active = true;
     void (async () => {
-      const listed = await api.listTopics(categorySlug).catch(() => ({ topics: [], counts: {} }));
-      if (active) setTopicOptions(listed.topics.filter((topic) => topic.visible));
+      const [categoriesResult, topicsResult] = await Promise.all([
+        api.listCategories().catch(() => [] as api.AdminCategory[]),
+        api.listTopics().catch(() => ({ topics: [] as api.AdminTopic[], counts: {} })),
+      ]);
+      if (!active) return;
+      setCategoryList([...categoriesResult].sort((a, b) => a.order - b.order));
+      setAllTopics(topicsResult.topics);
     })();
     return () => {
       active = false;
     };
-  }, [categorySlug]);
+  }, []);
+  const topicOptions = allTopics.filter((topic) => topic.categorySlug === categorySlug);
 
   useEffect(() => {
     let active = true;
@@ -370,6 +386,8 @@ export function ArticleEditor({
             coverImageUrl: values.coverImageUrl ?? "",
             categorySlug: values.categorySlug,
             topic: values.topic === "none" ? "" : (values.topic ?? ""),
+            // Rows left without a category are dropped, not sent.
+            placements: values.placements.filter((placement) => placement.categorySlug),
             // Derived rather than chosen. The writer used to pick a format
             // from a dropdown that could disagree with what they had
             // actually attached; a story with a cover video is a video
@@ -895,14 +913,13 @@ export function ArticleEditor({
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex flex-col gap-4 pt-0">
-                {!hasCoverVideo ? (
-                  // The reel is cut from the cover video and nothing else, so
-                  // offering the switch without one would be a promise the
-                  // server cannot keep.
+                {!hasAnyVideo ? (
+                  // Reels are cut from the story's videos, so offering the
+                  // switch without one would be a promise the server cannot keep.
                   <p className="rounded-lg bg-surface-muted px-3 py-2 text-[12px] text-text-muted">
                     {t(
-                      "रील बनाने के लिए ऊपर कवर में वीडियो लगाइए।",
-                      "Add a cover video above to make a reel.",
+                      "रील बनाने के लिए कवर में या खबर के अंदर वीडियो लगाइए — हर वीडियो की अलग रील बनेगी।",
+                      "Add a video to the cover or inside the story — each video becomes its own reel.",
                     )}
                   </p>
                 ) : null}
@@ -920,8 +937,8 @@ export function ArticleEditor({
                           </FormLabel>
                           <FormDescription className="text-[11px]">
                             {t(
-                              "सेव करने के बाद सर्वर वीडियो को खड़ा काटकर रील बनाएगा — Instagram और Shorts के लिए।",
-                              "After saving, the server cuts the video to vertical for Instagram and Shorts.",
+                              "सेव करने के बाद सर्वर हर वीडियो (कवर और खबर के अंदर वाले) को खड़ा काटकर अलग रील बनाएगा।",
+                              "After saving, the server cuts every video — the cover and the ones inside the story — to vertical, one reel each.",
                             )}
                           </FormDescription>
                         </div>
@@ -929,14 +946,27 @@ export function ArticleEditor({
                           <Switch
                             checked={field.value}
                             onCheckedChange={field.onChange}
-                            disabled={!canEdit || !hasCoverVideo}
+                            disabled={!canEdit || !hasAnyVideo}
                           />
                         </FormControl>
                       </FormItem>
                     )}
                   />
 
-                  {item?.reel?.status ? <ReelStatus reel={item.reel} /> : null}
+                  {item?.reel?.status ? (
+                    <div className="flex flex-col gap-1">
+                      <p className="text-[11px] font-semibold text-text-muted">{t("कवर वीडियो", "Cover video")}</p>
+                      <ReelStatus reel={item.reel} />
+                    </div>
+                  ) : null}
+                  {(item?.bodyReels ?? []).map((reel, index) => (
+                    <div key={reel.sourceUrl ?? index} className="flex flex-col gap-1">
+                      <p className="text-[11px] font-semibold text-text-muted">
+                        {t(`खबर के अंदर वीडियो ${index + 1}`, `Video ${index + 1} in the story`)}
+                      </p>
+                      <ReelStatus reel={reel} />
+                    </div>
+                  ))}
                 </div>
 
                 {youtube?.enabled && youtube.hasConnected ? (
@@ -994,7 +1024,15 @@ export function ArticleEditor({
                       <FormLabel>{t("कैटेगरी", "Category")}</FormLabel>
                       <Select
                         value={field.value}
-                        onValueChange={field.onChange}
+                        onValueChange={(next) => {
+                          field.onChange(next);
+                          // A topic belongs to one category; the old one cannot follow.
+                          form.setValue("topic", "");
+                          form.setValue(
+                            "placements",
+                            form.getValues("placements").filter((placement) => placement.categorySlug !== next),
+                          );
+                        }}
                         disabled={!canEdit}
                       >
                         <FormControl>
@@ -1003,7 +1041,7 @@ export function ArticleEditor({
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {categoriesConfig.map((category) => (
+                          {(categoryList.length ? categoryList : categoriesConfig).map((category) => (
                             <SelectItem
                               key={category.slug}
                               value={category.slug}
@@ -1028,36 +1066,41 @@ export function ArticleEditor({
                     name="topic"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>
-                          {t("टॉपिक / सब-सेक्शन", "Topic / sub-section")}
-                        </FormLabel>
-                        <Select
-                          value={field.value || "none"}
-                          onValueChange={field.onChange}
+                        <FormLabel>{t("टॉपिक / सब-टॉपिक", "Topic / sub-topic")}</FormLabel>
+                        <TopicCascade
+                          topics={topicOptions}
+                          value={field.value === "none" ? "" : (field.value ?? "")}
+                          onChange={field.onChange}
                           disabled={!canEdit}
-                        >
-                          <FormControl>
-                            <SelectTrigger className="w-full">
-                              <SelectValue
-                                placeholder={t("कोई नहीं", "None")}
-                              />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent className="max-h-72">
-                            <SelectItem value="none">
-                              {t("कोई नहीं", "None")}
-                            </SelectItem>
-                            {topicOptions.map((topic) => (
-                              <SelectItem key={topic.slug} value={topic.slug}>
-                                {t(topic.name, topic.nameEn)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        />
                       </FormItem>
                     )}
                   />
                 ) : null}
+
+                <FormField
+                  control={form.control}
+                  name="placements"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t("और कैटेगरी में भी", "Also in these categories")}</FormLabel>
+                      <FormDescription className="text-[11px]">
+                        {t(
+                          "खबर इन कैटेगरी और टॉपिक के पेज पर भी दिखेगी। लिंक ऊपर वाली मुख्य कैटेगरी का ही रहेगा।",
+                          "The story also shows on these categories' and topics' pages. Its link stays on the main category above.",
+                        )}
+                      </FormDescription>
+                      <PlacementsField
+                        value={field.value}
+                        onChange={field.onChange}
+                        categories={categoryList}
+                        topics={allTopics}
+                        mainCategory={categorySlug}
+                        disabled={!canEdit}
+                      />
+                    </FormItem>
+                  )}
+                />
 
                 <FormField
                   control={form.control}

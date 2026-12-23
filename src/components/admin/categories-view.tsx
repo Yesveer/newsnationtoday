@@ -21,7 +21,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { PageHeader } from "@/components/admin/page-header";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
 import { CategoryIconPicker } from "@/components/admin/category-icon-picker";
-import { categoryTopics } from "@/config/topics.config";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/client";
 import * as api from "@/lib/api/admin";
@@ -38,6 +37,23 @@ export function CategoriesView({ counts }: { counts: Record<string, number> }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", nameEn: "", slug: "", color: "#FF5C00", iconUrl: "" });
   const [saving, setSaving] = useState(false);
+  // How many topics (at any depth) each category has, from the database.
+  const [topicCounts, setTopicCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let active = true;
+    void api
+      .listTopics()
+      .then(({ topics }) => {
+        if (!active) return;
+        const next: Record<string, number> = {};
+        for (const topic of topics) next[topic.categorySlug] = (next[topic.categorySlug] ?? 0) + 1;
+        setTopicCounts(next);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchRows = useCallback(async () => {
     try {
@@ -246,6 +262,9 @@ export function CategoriesView({ counts }: { counts: Record<string, number> }) {
                 <TableHead className="hidden lg:table-cell">{t("रंग", "Colour")}</TableHead>
                 <TableHead className="hidden sm:table-cell text-right">{t("खबरें", "Stories")}</TableHead>
                 <TableHead className="hidden xl:table-cell text-right">{t("टॉपिक", "Topics")}</TableHead>
+                <TableHead className="text-center" title={t("वेबसाइट के बाएं पैनल में दिखे", "Shown in the website's left panel")}>
+                  {t("दिखे", "Visible")}
+                </TableHead>
                 <TableHead className="text-center">NEW</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
@@ -254,7 +273,7 @@ export function CategoriesView({ counts }: { counts: Record<string, number> }) {
               {loading
                 ? Array.from({ length: 5 }).map((_, index) => (
                     <TableRow key={`skeleton-${index}`} className="hover:bg-transparent">
-                      <TableCell colSpan={9}>
+                      <TableCell colSpan={10}>
                         <Skeleton className="h-9 w-full" />
                       </TableCell>
                     </TableRow>
@@ -326,7 +345,16 @@ export function CategoriesView({ counts }: { counts: Record<string, number> }) {
                     {counts[row.slug] ?? 0}
                   </TableCell>
                   <TableCell className="hidden xl:table-cell text-right text-[12.5px] tabular-nums text-text-muted">
-                    {categoryTopics[row.slug]?.topics.length ?? 0}
+                    {topicCounts[row.slug] ?? 0}
+                  </TableCell>
+                  <TableCell className="text-center">
+                    {/* Off: gone from the left panel and menus. The section's
+                        page and stories still open from a link. */}
+                    <Switch
+                      checked={row.visible !== false}
+                      onCheckedChange={(checked) => void patch(row, { visible: checked })}
+                      aria-label={t("बाएं पैनल में दिखाएं", "Show in the left panel")}
+                    />
                   </TableCell>
                   <TableCell className="text-center">
                     <Switch

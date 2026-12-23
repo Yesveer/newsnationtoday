@@ -1,6 +1,7 @@
 import {
   IconAlertTriangle,
   IconCategory,
+  IconChartHistogram,
   IconChecklist,
   IconDashboard,
   IconFileText,
@@ -20,6 +21,7 @@ type IconComponent = ComponentType<{ className?: string; stroke?: number }>;
 
 const icons: Record<string, IconComponent> = {
   dashboard: IconDashboard,
+  analytics: IconChartHistogram,
   news: IconFileText,
   plus: IconPlus,
   review: IconChecklist,

@@ -86,33 +86,73 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
   return payload as T;
 }
 
+/** How far an upload has got. `sending` while the bytes go up (with a
+ *  percentage); `processing` once they have all arrived and the server is
+ *  storing the file — on a big video that part can take a while too. */
+export interface UploadProgress {
+  phase: "sending" | "processing";
+  loaded: number;
+  total: number;
+  /** 0–100 while sending; 100 while processing. */
+  percent: number;
+}
+
 /** Uploads a file as multipart form data.
  *
  *  Kept separate from `apiFetch` because the browser has to set the multipart
- *  boundary itself — adding a Content-Type header here would break the body. */
-export async function apiUpload<T>(path: string, form: FormData, retrying = false): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
-
-  const response = await fetch(`${await apiUrl()}${path}`, {
-    method: "POST",
-    headers,
-    credentials: "include",
-    body: form,
+ *  boundary itself — adding a Content-Type header here would break the body.
+ *  Uses XMLHttpRequest rather than fetch because only XHR reports upload
+ *  progress, which is what lets the page show a real progress bar instead of
+ *  an "Uploading…" that looks stuck on a slow connection. */
+export async function apiUpload<T>(
+  path: string,
+  form: FormData,
+  onProgress?: (progress: UploadProgress) => void,
+  retrying = false,
+): Promise<T> {
+  const url = `${await apiUrl()}${path}`;
+  const { status, payload } = await new Promise<{ status: number; payload: unknown }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.withCredentials = true;
+    if (accessToken) xhr.setRequestHeader("Authorization", `Bearer ${accessToken}`);
+    xhr.upload.onprogress = (event) => {
+      if (!onProgress || !event.lengthComputable) return;
+      const percent = Math.min(100, Math.round((event.loaded / event.total) * 100));
+      onProgress({ phase: "sending", loaded: event.loaded, total: event.total, percent });
+    };
+    xhr.upload.onload = () => {
+      // Every byte is on the server; what remains is it storing the file.
+      const total = (form.get("file") as File | null)?.size ?? 0;
+      onProgress?.({ phase: "processing", loaded: total, total, percent: 100 });
+    };
+    xhr.onload = () => {
+      let body: unknown = null;
+      try {
+        body = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        body = null;
+      }
+      resolve({ status: xhr.status, payload: body });
+    };
+    xhr.onerror = () => reject(new ApiError(0, "network_error", "The connection dropped during the upload"));
+    xhr.ontimeout = () => reject(new ApiError(0, "timeout", "The upload took too long"));
+    xhr.send(form);
   });
 
-  if (response.status === 401 && !retrying) {
+  if (status === 401 && !retrying) {
     const refreshed = await refreshSession();
-    if (refreshed) return apiUpload<T>(path, form, true);
+    if (refreshed) return apiUpload<T>(path, form, onProgress, true);
   }
 
-  const payload = await parse(response);
-  if (!response.ok) {
+  if (status < 200 || status >= 300) {
     const error = (payload ?? {}) as { error?: string; message?: string; fields?: Record<string, string> };
     throw new ApiError(
-      response.status,
+      status,
       error.error ?? "upload_failed",
-      error.message ?? "The file could not be uploaded",
+      // The server's reason for this file ("too large", "not a supported
+      // video") is more use to the person than "some fields need attention".
+      error.fields?.file ?? error.message ?? (status === 413 ? "The file is too large" : "The file could not be uploaded"),
       error.fields,
     );
   }

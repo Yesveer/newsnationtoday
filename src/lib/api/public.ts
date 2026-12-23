@@ -1,4 +1,6 @@
 import type { ArticleWithRelations } from "@/types/article";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
+import { withoutOrphans } from "@/lib/topic-tree";
 import type { Category } from "@/types/category";
 import type { Topic } from "@/config/topics.config";
 import { CACHE_SECONDS, CACHE_TAGS, type CacheTag } from "@/lib/api/cache-tags";
@@ -23,6 +25,9 @@ interface ApiArticle {
   coverImageAlt?: string;
   coverVideoUrl?: string;
   reel?: { videoUrl: string; posterUrl?: string };
+  placements?: { categorySlug: string; topic?: string }[];
+  /** Finished reels of the videos inside the story body. */
+  bodyReels?: { videoUrl: string; posterUrl?: string }[];
   categorySlug: string;
   topic?: string;
   type: "article" | "video" | "photo";
@@ -44,6 +49,8 @@ interface ApiArticle {
 }
 
 interface ApiTopic {
+  categorySlug: string;
+  parentSlug?: string;
   slug: string;
   name: string;
   nameEn: string;
@@ -69,18 +76,40 @@ export interface ApiCategory {
 
 /** `tag` caches the read (see cache-tags.ts); `null` means always fresh —
  *  used for reader searches, which are unique and not worth keeping. */
-async function get<T>(path: string, tag: CacheTag | null): Promise<T | null> {
+/** Reads from the API.
+ *
+ *  `required` is for reads that decide whether a page exists at all — the
+ *  story, the category list, a category's topics, an author. For those, "the
+ *  API could not be reached" must not turn into "this page does not exist":
+ *  a 404 tells Google to drop the URL, and a news site that answers 404 for
+ *  real stories every time the network hiccups loses its search traffic. So
+ *  a network failure or a 5xx throws instead. Next.js then keeps serving the
+ *  last good copy of the page, and a page with no copy yet answers 5xx, which
+ *  Google retries rather than de-indexes. Only the API's own 404 means
+ *  "not found".
+ *
+ *  Everything else (widgets, rails, feeds) still fails soft to `null`, so one
+ *  slow read does not take a whole page down. */
+async function get<T>(path: string, tag: CacheTag | null, required = false): Promise<T | null> {
+  // While `next build` prerenders (in Docker there is no API to reach),
+  // every read stays soft: those pages are refreshed from the API at run time.
+  const strict = required && process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD;
+  let response: Response;
   try {
-    const response = await fetch(
+    response = await fetch(
       `${await apiUrl()}${path}`,
       tag ? { next: { revalidate: CACHE_SECONDS, tags: [tag] } } : { cache: "no-store" },
     );
-    if (!response.ok) return null;
-    return (await response.json()) as T;
-  } catch {
-    // The API being down must not take the website down with it.
+  } catch (error) {
+    if (strict) throw new Error(`API unreachable for ${path}`, { cause: error });
     return null;
   }
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    if (strict) throw new Error(`API answered ${response.status} for ${path}`);
+    return null;
+  }
+  return (await response.json()) as T;
 }
 
 function toCategory(category: ApiCategory): Category {
@@ -93,6 +122,8 @@ function toCategory(category: ApiCategory): Category {
     iconUrl: category.iconUrl,
     order: category.order,
     isNew: category.isNew,
+    // Absent on old responses: treat as shown.
+    visible: category.visible !== false,
     parentId: null,
     createdAt: category.createdAt,
     updatedAt: category.updatedAt,
@@ -139,6 +170,8 @@ export function toArticle(article: ApiArticle, categories: Map<string, Category>
     coverImageAlt: article.coverImageAlt || article.title,
     coverVideoUrl: article.coverVideoUrl,
     reel: article.reel,
+    bodyReels: article.bodyReels ?? [],
+    placements: article.placements ?? [],
     categoryId: category.id,
     authorId: article.authorId ?? "",
     reviewedByName: article.reviewedByName,
@@ -150,6 +183,7 @@ export function toArticle(article: ApiArticle, categories: Map<string, Category>
     isBreaking: article.isBreaking,
     isVideo: article.type === "video",
     videoDurationLabel: article.videoDurationLabel,
+    views: article.views ?? 0,
     topic: article.topic,
     publishedAt: article.publishedAt ?? article.createdAt,
     createdAt: article.createdAt,
@@ -164,7 +198,7 @@ export function toArticle(article: ApiArticle, categories: Map<string, Category>
 }
 
 export async function fetchCategories(): Promise<Category[]> {
-  const data = await get<{ categories: ApiCategory[] }>("/public/categories", CACHE_TAGS.categories);
+  const data = await get<{ categories: ApiCategory[] }>("/public/categories", CACHE_TAGS.categories, true);
   return (data?.categories ?? []).map(toCategory);
 }
 
@@ -233,6 +267,7 @@ export async function fetchArticle(
     get<{ article: ApiArticle; related: ApiArticle[] }>(
       `/public/articles/${encodeURIComponent(categorySlug)}/${encodeURIComponent(slug)}`,
       CACHE_TAGS.articles,
+      true,
     ),
     categoryMap(),
   ]);
@@ -245,19 +280,40 @@ export async function fetchArticle(
 }
 
 /** The sub-topics a category page shows as tiles. */
-export async function fetchTopics(categorySlug: string): Promise<Topic[]> {
-  const data = await get<{ topics: ApiTopic[] }>(
-    `/public/topics?category=${encodeURIComponent(categorySlug)}`,
-    CACHE_TAGS.topics,
-  );
-  return (data?.topics ?? []).map((topic) => ({
+function toTopic(topic: ApiTopic): Topic & { categorySlug: string } {
+  return {
+    categorySlug: topic.categorySlug,
     slug: topic.slug,
+    parentSlug: topic.parentSlug || undefined,
+    order: topic.order,
     name: topic.name,
     nameEn: topic.nameEn,
     badge: topic.badge ?? "",
     color: topic.color,
     iconUrl: topic.iconUrl,
-  }));
+  };
+}
+
+/** One category's visible topics, every level. */
+export async function fetchTopics(categorySlug: string): Promise<Topic[]> {
+  const data = await get<{ topics: ApiTopic[] }>(
+    `/public/topics?category=${encodeURIComponent(categorySlug)}`,
+    CACHE_TAGS.topics,
+    true,
+  );
+  return withoutOrphans((data?.topics ?? []).map(toTopic));
+}
+
+/** Every visible topic of every category, grouped by category — for the
+ *  site's navigation. */
+export async function fetchAllTopics(): Promise<Record<string, Topic[]>> {
+  const data = await get<{ topics: ApiTopic[] }>("/public/topics", CACHE_TAGS.topics);
+  const out: Record<string, Topic[]> = {};
+  for (const topic of (data?.topics ?? []).map(toTopic)) {
+    (out[topic.categorySlug] ??= []).push(topic);
+  }
+  for (const slug of Object.keys(out)) out[slug] = withoutOrphans(out[slug]);
+  return out;
 }
 
 /** The site configuration the newsroom edits in the admin portal. */
@@ -280,6 +336,7 @@ export async function fetchAuthor(id: string): Promise<PublicAuthor | null> {
   const data = await get<{ author: PublicAuthor }>(
     `/public/authors/${encodeURIComponent(id)}`,
     CACHE_TAGS.articles,
+    true,
   );
   return data?.author ?? null;
 }
@@ -288,6 +345,11 @@ export async function fetchAuthor(id: string): Promise<PublicAuthor | null> {
 export async function fetchIndexNowKey(): Promise<string | null> {
   const data = await get<{ key: string }>("/public/indexnow-key", CACHE_TAGS.config);
   return data?.key ?? null;
+}
+
+/** Where the site's page-view beacon goes (see SiteTracker). */
+export async function trackVisitUrl(): Promise<string> {
+  return `${await apiUrl()}/public/track`;
 }
 
 /** Counts a read. Called from the reader's browser (see ViewTracker): story

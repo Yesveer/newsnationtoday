@@ -23,6 +23,13 @@ export const adminNavGroups: AdminNavGroup[] = [
     labelEn: "Newsroom",
     items: [
       { href: "/admin", label: "डैशबोर्ड", labelEn: "Dashboard", icon: "dashboard" },
+      {
+        href: "/admin/analytics",
+        label: "एनालिटिक्स",
+        labelEn: "Analytics",
+        icon: "analytics",
+        permissions: ["settings.manage"],
+      },
       { href: "/admin/news", label: "सभी खबरें", labelEn: "All news", icon: "news" },
       { href: "/admin/news/new", label: "नई खबर", labelEn: "New story", icon: "plus", permissions: ["news.create"] },
       {

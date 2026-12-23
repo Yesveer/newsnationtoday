@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef } from "react";
 import { toast } from "sonner";
 import { IconCamera, IconTrash } from "@tabler/icons-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
+import { UploadProgressBar, useUploader } from "@/components/admin/upload/upload-progress";
 import { ApiError } from "@/lib/api/client";
-import * as api from "@/lib/api/admin";
 
 /** One megabyte. A headshot needs nothing close to it, and the server
  *  enforces the same number — this check is here to fail fast and say so in
@@ -27,7 +27,8 @@ export function AvatarUpload({
 }) {
   const { t } = useAdminLang();
   const input = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const uploader = useUploader();
+  const busy = uploader.uploading;
 
   const pick = async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -44,9 +45,8 @@ export function AvatarUpload({
       return;
     }
 
-    setBusy(true);
     try {
-      const asset = await api.uploadMedia(file, "portal", "avatar");
+      const asset = await uploader.upload(file, "portal", { purpose: "avatar" });
       onChange(asset.url);
       toast.success(t("फ़ोटो लग गई", "Photo updated"));
     } catch (error) {
@@ -55,8 +55,6 @@ export function AvatarUpload({
           ? error.message
           : t("फ़ोटो अपलोड नहीं हुई", "Could not upload the photo"),
       );
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -110,6 +108,7 @@ export function AvatarUpload({
         <p className="text-[11px] text-text-muted">
           {t("JPG या PNG · 1 MB से कम", "JPG or PNG · under 1 MB")}
         </p>
+        <UploadProgressBar progress={uploader.progress} className="max-w-xs" />
       </div>
     </div>
   );

@@ -1,12 +1,13 @@
 import { getCategories } from "@/lib/data/get-categories";
+import { getAllTopics } from "@/lib/data/get-topics";
 import { SITE_URL } from "@/lib/seo/urls";
 import { xml, xmlResponse } from "@/lib/seo/xml";
 
-/** Homepage, sections and the fixed pages. */
+/** Homepage, sections, every topic page and the fixed pages. */
 export const revalidate = 300;
 
 export async function GET() {
-  const categories = await getCategories();
+  const [categories, topics] = await Promise.all([getCategories(), getAllTopics()]);
   const urls = [
     { loc: SITE_URL, changefreq: "always", priority: "1.0" },
     ...categories.map((category) => ({
@@ -14,6 +15,13 @@ export async function GET() {
       changefreq: "hourly",
       priority: "0.8",
     })),
+    ...categories.flatMap((category) =>
+      (topics[category.slug] ?? []).map((topic) => ({
+        loc: `${SITE_URL}/${category.slug}/topic/${encodeURIComponent(topic.slug)}`,
+        changefreq: "hourly",
+        priority: "0.6",
+      })),
+    ),
     { loc: `${SITE_URL}/videos`, changefreq: "hourly", priority: "0.6" },
     { loc: `${SITE_URL}/about`, changefreq: "monthly", priority: "0.3" },
     { loc: `${SITE_URL}/contact`, changefreq: "monthly", priority: "0.3" },

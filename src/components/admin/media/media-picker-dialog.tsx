@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminLang } from "@/components/admin/use-admin-lang";
+import { UploadProgressBar, useUploader } from "@/components/admin/upload/upload-progress";
 import { ApiError } from "@/lib/api/client";
 import * as api from "@/lib/api/admin";
 
@@ -69,7 +70,8 @@ export function MediaPickerDialog({
   const [assets, setAssets] = useState<api.MediaAsset[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
+  const uploader = useUploader();
+  const uploading = uploader.uploading;
   const fileInput = useRef<HTMLInputElement>(null);
 
   const fetchAssets = useCallback(async () => {
@@ -107,9 +109,8 @@ export function MediaPickerDialog({
       );
       return;
     }
-    setUploading(true);
     try {
-      const asset = await api.uploadMedia(file, kind, undefined, destination);
+      const asset = await uploader.upload(file, kind, { destination });
       toast.success(t("अपलोड हो गया", "Uploaded"));
       onSelect({ url: asset.url, name: asset.name });
     } catch (error) {
@@ -117,8 +118,6 @@ export function MediaPickerDialog({
         error instanceof ApiError ? error.message : t("अपलोड नहीं हुआ", "The upload did not go through"),
         { duration: 8000 },
       );
-    } finally {
-      setUploading(false);
     }
   };
 
@@ -166,6 +165,7 @@ export function MediaPickerDialog({
             {uploading ? t("अपलोड हो रहा है…", "Uploading…") : t("नई अपलोड करें", "Upload new")}
           </Button>
         </div>
+        <UploadProgressBar progress={uploader.progress} />
 
         <ScrollArea className="h-[380px] pr-3">
           {loading ? (

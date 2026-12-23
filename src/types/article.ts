@@ -44,7 +44,13 @@ export interface Article {
   /** The 9:16 cut, present only once the server has finished making it.
    *  This is what the reels feed plays. */
   reel?: { videoUrl: string; posterUrl?: string };
+  /** One more reel per video inside the story body. */
+  bodyReels?: { videoUrl: string; posterUrl?: string }[];
   videoDurationLabel?: string;
+  /** Lifetime reads, as of when the page was rendered. */
+  views?: number;
+  /** More categories the story is filed in, each with an optional topic. */
+  placements?: { categorySlug: string; topic?: string }[];
   /** Sub-topic within a category — a state, country or sport slug (see topics.config). */
   topic?: string;
   location?: { state?: string; city?: string };
