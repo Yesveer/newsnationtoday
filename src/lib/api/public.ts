@@ -26,6 +26,8 @@ interface ApiArticle {
   coverVideoUrl?: string;
   reel?: { videoUrl: string; posterUrl?: string };
   placements?: { categorySlug: string; topic?: string }[];
+  /** The story's videos on the newsroom's YouTube channel. */
+  youtubeUrls?: string[];
   /** Finished reels of the videos inside the story body. */
   bodyReels?: { videoUrl: string; posterUrl?: string }[];
   categorySlug: string;
@@ -172,6 +174,7 @@ export function toArticle(article: ApiArticle, categories: Map<string, Category>
     reel: article.reel,
     bodyReels: article.bodyReels ?? [],
     placements: article.placements ?? [],
+    youtubeUrls: article.youtubeUrls ?? [],
     categoryId: category.id,
     authorId: article.authorId ?? "",
     reviewedByName: article.reviewedByName,

@@ -107,6 +107,8 @@ export interface YouTubePost {
   videoId?: string;
   url?: string;
   error?: string;
+  /** The story's own video this upload stands for. */
+  clip?: string;
   postedAt?: string;
 }
 
@@ -157,6 +159,8 @@ export interface NewsItem {
   /** Whether this story should go out on YouTube when published. */
   postToYouTube?: boolean;
   youtube?: YouTubePost;
+  /** One upload per video inside the story body, in order. */
+  youtubeBody?: YouTubePost[];
   categorySlug: string;
   topic?: string;
   placements?: { categorySlug: string; topic?: string }[];

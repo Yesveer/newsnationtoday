@@ -983,8 +983,8 @@ export function ArticleEditor({
                             </FormLabel>
                             <FormDescription className="text-[11px]">
                               {t(
-                                `पब्लिश करते ही ${youtube.channelTitle ?? "चैनल"} पर चला जाएगा। रील बनी हो तो वही जाएगी।`,
-                                `Goes up on ${youtube.channelTitle ?? "the channel"} when you publish. If a reel exists, that is what goes.`,
+                                `पब्लिश करते ही खबर का हर वीडियो (कवर और अंदर वाले) ${youtube.channelTitle ?? "चैनल"} पर अलग-अलग जाएगा, और उसका लिंक खबर में जुड़ जाएगा। रील बनी हो तो वही जाएगी। खबर डिलीट हुई तो वीडियो भी हटेंगे।`,
+                                `When you publish, every video in the story (cover and inside) goes up on ${youtube.channelTitle ?? "the channel"} as its own video, and its link is added to the story. A reel goes if one is ready. Deleting the story removes them too.`,
                               )}
                             </FormDescription>
                           </div>
@@ -999,7 +999,20 @@ export function ArticleEditor({
                       )}
                     />
 
-                    {item?.youtube?.status ? <YouTubeStatus post={item.youtube} /> : null}
+                    {item?.youtube?.status ? (
+                      <div className="flex flex-col gap-1">
+                        <p className="text-[11px] font-semibold text-text-muted">{t("कवर वीडियो", "Cover video")}</p>
+                        <YouTubeStatus post={item.youtube} />
+                      </div>
+                    ) : null}
+                    {(item?.youtubeBody ?? []).map((post, index) => (
+                      <div key={post.clip ?? index} className="flex flex-col gap-1">
+                        <p className="text-[11px] font-semibold text-text-muted">
+                          {t(`खबर के अंदर वीडियो ${index + 1}`, `Video ${index + 1} in the story`)}
+                        </p>
+                        <YouTubeStatus post={post} />
+                      </div>
+                    ))}
                   </div>
                 ) : null}
               </CardContent>

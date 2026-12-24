@@ -49,6 +49,8 @@ export interface Article {
   videoDurationLabel?: string;
   /** Lifetime reads, as of when the page was rendered. */
   views?: number;
+  /** The story's videos on the newsroom's YouTube channel. */
+  youtubeUrls?: string[];
   /** More categories the story is filed in, each with an optional topic. */
   placements?: { categorySlug: string; topic?: string }[];
   /** Sub-topic within a category — a state, country or sport slug (see topics.config). */

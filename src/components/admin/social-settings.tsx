@@ -38,7 +38,7 @@ const emptySettings: api.SocialSettings = {
     tags: [],
     madeForKids: false,
     descriptionSuffix: "",
-    postAutomatically: false,
+    postAutomatically: true,
   },
 };
 
@@ -188,6 +188,12 @@ export function SocialSettingsPanel() {
               <Button variant="outline" size="sm" onClick={() => void disconnect()}>
                 <IconPlugConnectedX className="size-4" /> {t("हटाएं", "Disconnect")}
               </Button>
+              <p className="w-full text-[11.5px] text-emerald-800/80 dark:text-emerald-300/80">
+                {t(
+                  "खबर डिलीट होने पर उसके वीडियो YouTube से भी हटते हैं — इसके लिए चैनल को “मैनेज” की अनुमति चाहिए। अगर चैनल इस अपडेट से पहले जोड़ा था, तो एक बार “हटाएं” दबाकर फिर से जोड़िए।",
+                  "Deleting a story also removes its videos from YouTube, which needs “manage” permission. If the channel was connected before this update, press Disconnect and connect it again once.",
+                )}
+              </p>
             </div>
           ) : (
             <p className="rounded-lg border border-border bg-surface-muted/60 px-3 py-2 text-[12px] text-text-muted">

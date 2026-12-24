@@ -9,6 +9,7 @@ import { ArticleSocialLinks } from "@/components/article/article-social-links";
 import { RelatedArticles } from "@/components/article/related-articles";
 import { ViewTracker } from "@/components/article/view-tracker";
 import { ArticleFiling } from "@/components/article/article-filing";
+import { ArticleYouTubeLinks } from "@/components/article/article-youtube-links";
 import { getCategories } from "@/lib/data/get-categories";
 import { getAllTopics } from "@/lib/data/get-topics";
 import { pathOf } from "@/lib/topic-tree";
@@ -101,6 +102,7 @@ export default async function ArticlePage({
       />
       <ArticleFiling filings={filings} categories={categories} topics={topics} />
       <ArticleBody bodyHtml={article.bodyHtml} />
+      <ArticleYouTubeLinks urls={article.youtubeUrls} />
       <ArticleSocialLinks links={article.socialLinks} />
       <RelatedArticles articles={related} />
       <JsonLd
